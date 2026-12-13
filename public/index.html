@@ -125,6 +125,15 @@ footer .st{flex:1;color:var(--muted);font-size:13px;overflow:hidden;text-overflo
 .legend{font-size:12px;display:flex;gap:6px;align-items:center}
 .lg{display:inline-block;width:12px;height:12px;border-radius:3px;margin-left:6px}
 .lg.p-new{background:#dbeafe}.lg.p-rep{background:#fef3c7}.lg.p-skip{background:#f3f4f6;border:1px solid #d1d5db}
+.quick{background:#f0fdfa;border:1px solid #99f6e4;border-radius:12px;padding:12px 14px;margin:14px 0 10px}
+.quick ol{margin:8px 0 6px;padding-left:20px;line-height:1.5}
+.quick li{margin:6px 0}
+.bmrow{display:flex;align-items:center;gap:10px;margin-top:6px}
+.bm{display:inline-block;background:var(--primary);color:#fff;text-decoration:none;font-weight:600;padding:8px 14px;border-radius:9px;cursor:grab;border:2px dashed rgba(255,255,255,.55)}
+.bm:active{cursor:grabbing}
+.bmhint{font-size:12px}
+details#lPwd{border-top:1px solid var(--border);padding-top:10px}
+details#lPwd summary{cursor:pointer;color:var(--primary);font-weight:500}
 @media (max-width:980px){
   html,body{height:auto}
   .tablewrap{min-height:55vh}
@@ -260,7 +269,19 @@ footer .st{flex:1;color:var(--muted);font-size:13px;overflow:hidden;text-overflo
 <!-- login -->
 <div class="modal" id="mLogin"><div class="dlg">
   <h3>Вход в электронный журнал</h3>
-  <div class="muted">Те же логин и пароль, что на kundoluk.edu.gov.kg. Пароль нигде не сохраняется.</div>
+  <div class="quick">
+    <b>Быстрый вход через Kundoluk</b>
+    <ol>
+      <li>Один раз: перетащите кнопку на панель закладок
+        <div class="bmrow"><a class="bm" id="bmLink" href="#" title="Перетащите на панель закладок">⚡ Войти в темы и оценки</a>
+        <span class="muted bmhint">← тянуть мышью</span></div></li>
+      <li>Войдите на сайте Kundoluk как обычно <button class="btn sm" id="lOpenKd">Открыть Kundoluk ↗</button></li>
+      <li>Там нажмите закладку «⚡» — эта вкладка войдёт сама.</li>
+    </ol>
+    <div class="muted" style="font-size:12px">Пароль программе не нужен. Токен передаётся только в эту вкладку и живёт до её закрытия.</div>
+  </div>
+  <details id="lPwd"><summary>Войти логином и паролем</summary>
+  <div class="muted" style="margin-top:6px">Те же логин и пароль, что на kundoluk.edu.gov.kg. Пароль нигде не сохраняется.</div>
   <div class="f"><span>Логин</span><input type="text" id="lUser" autocomplete="username"></div>
   <div class="f"><span>Пароль</span><input type="password" id="lPass" autocomplete="current-password"></div>
   <div class="f" id="lCapRow"><span>Код с картинки</span>
@@ -272,6 +293,8 @@ footer .st{flex:1;color:var(--muted);font-size:13px;overflow:hidden;text-overflo
   <div style="text-align:center;margin-top:12px"><span class="link" id="lTokenLink">Вставить токен вручную</span></div>
   <div class="f hide" id="lTokenRow"><span>Bearer-токен (только если вход не работает)</span>
     <textarea id="lToken" rows="3"></textarea><button class="btn" id="lTokenOk" style="margin-top:6px">Использовать токен</button></div>
+  </details>
+  <div class="err" id="lErrTop"></div>
 </div></div>
 
 <!-- edit -->
@@ -379,8 +402,10 @@ let captcha=null,needsCode=false,loginThen=null;
 function showLogin(then){
   loginThen=then||null;needsCode=false;$('lCodeRow').classList.add('hide');$('lCapRow').classList.remove('hide');
   $('lUser').value=LS.get('kd_user','');$('lPass').value='';$('lErr').textContent='';$('lCode').value='';
-  $('mLogin').classList.add('on');loadCaptcha();setTimeout(()=>($('lUser').value?$('lPass'):$('lUser')).focus(),50);
+  $('lErrTop').textContent='';$('mLogin').classList.add('on');
+  if($('lPwd').open){loadCaptcha();setTimeout(()=>($('lUser').value?$('lPass'):$('lUser')).focus(),50)}
 }
+$('lPwd').addEventListener('toggle',()=>{if($('lPwd').open&&!captcha){loadCaptcha();setTimeout(()=>$('lUser').focus(),50)}});
 async function loadCaptcha(){
   $('lCap').value='';$('lCapImg').removeAttribute('src');$('lCapImg').alt='Загрузка…';
   try{captcha=await api('/api/captcha');$('lCapImg').src='data:image/png;base64,'+captcha.image}
@@ -914,15 +939,81 @@ $('mApply').onclick=async()=>{
   $('mStop').disabled=true;
 };
 
+
+// ------------------------------------------------------------ быстрый вход: закладка на сайте Kundoluk
+const KD_ORIGIN='https://kundoluk.edu.gov.kg';
+const APP_URL=location.origin+location.pathname;
+window.name='kundoluk_web';   // по этому имени закладка находит уже открытую вкладку программы
+function bookmarklet(){
+  // Работает на странице Kundoluk: ищет действующий токен (iss: MONKundoluk) в памяти сайта
+  // и передаёт его только в вкладку этой программы — через postMessage или #kd_token в адресе.
+  const code=`(()=>{const A=${JSON.stringify(APP_URL)},O=${JSON.stringify(location.origin)};`
+  +`if(location.hostname!=='kundoluk.edu.gov.kg'){alert('Нажмите эту закладку на сайте kundoluk.edu.gov.kg');return}`
+  +`const R=/eyJ[\\w-]+\\.eyJ[\\w-]+\\.[\\w-]+/g,f=[];`
+  +`const sc=s=>{try{for(let i=0;i<s.length;i++)(String(s.getItem(s.key(i))).match(R)||[]).forEach(t=>f.push(t))}catch(e){}};`
+  +`sc(localStorage);sc(sessionStorage);(document.cookie.match(R)||[]).forEach(t=>f.push(t));`
+  +`const ok=f.map(t=>{try{return{t,p:JSON.parse(atob(t.split('.')[1].replace(/-/g,'+').replace(/_/g,'/')))}}catch(e){return null}})`
+  +`.filter(x=>x&&x.p.exp*1000>Date.now()&&/kundoluk/i.test(x.p.iss||'')).sort((a,b)=>b.p.exp-a.p.exp);`
+  +`if(!ok.length){alert('Токен не найден. Войдите на сайте Kundoluk, обновите страницу (F5) и нажмите закладку ещё раз.');return}`
+  +`const t=ok[0].t,w=window.open('','kundoluk_web');if(!w){alert('Браузер заблокировал окно — разрешите всплывающие окна для kundoluk.edu.gov.kg');return}`
+  +`let blank=false;try{blank=w.location.href==='about:blank'}catch(e){}`
+  +`if(blank)w.location.href=A+'#kd_token='+encodeURIComponent(t);else{w.postMessage({kundolukToken:t},O);w.focus()}})()`;
+  return 'javascript:'+encodeURIComponent(code);
+}
+$('bmLink').href=bookmarklet();
+$('bmLink').onclick=e=>{e.preventDefault();toast('Эту кнопку нужно перетащить на панель закладок, а нажимать — на сайте Kundoluk.\nНет панели? Ctrl+Shift+B (Chrome) или ⌘⇧B (Safari).',7000)};
+$('lOpenKd').onclick=()=>window.open(KD_ORIGIN+'/','_blank','noopener');
+function acceptToken(t,source){
+  const exp=tokenExp(t);
+  let iss='';try{iss=JSON.parse(atob(t.split('.')[1].replace(/-/g,'+').replace(/_/g,'/'))).iss||''}catch{}
+  if(!exp||!/kundoluk/i.test(iss)){$('lErrTop').textContent='Это не токен Kundoluk';return false}
+  if(exp<=new Date()){$('lErrTop').textContent='Токен уже истёк — войдите на сайте Kundoluk заново и нажмите закладку';showLogin();return false}
+  const was=loggedIn();
+  setToken(t,exp.toISOString());
+  $('mLogin').classList.remove('on');
+  toast(`Вход выполнен через ${source} · сессия до ${exp.toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit'})}`);
+  const then=loginThen;loginThen=null;
+  if(then)then();else if(!was||!S.subjects.length)loadCatalog();
+  return true;
+}
+window.addEventListener('message',e=>{
+  if(e.origin!==KD_ORIGIN)return;                          // принимаем только с сайта Kundoluk
+  const t=e.data&&e.data.kundolukToken;if(typeof t==='string')acceptToken(t,'Kundoluk');
+});
+const fromHash=new URLSearchParams(location.hash.slice(1)).get('kd_token');
+if(fromHash)history.replaceState(null,'',location.pathname+location.search);  // токен не остаётся в адресе
+// Вкладки программы одного адреса передают токен друг другу: открытая раньше вкладка
+// (с несохранёнными оценками) входит сама, а новая вкладка от закладки закрывается.
+const bc='BroadcastChannel' in window?new BroadcastChannel('kundoluk_web'):null;
+if(bc)bc.onmessage=e=>{const d=e.data||{};if(d.type==='token'&&typeof d.token==='string'){if(acceptToken(d.token,'Kundoluk'))bc.postMessage({type:'ack'})}};
+function handOff(t){
+  return new Promise(res=>{
+    if(!bc)return res(false);
+    const timer=setTimeout(()=>{bc.removeEventListener('message',on);res(false)},500);
+    function on(e){if(e.data&&e.data.type==='ack'){clearTimeout(timer);bc.removeEventListener('message',on);res(true)}}
+    bc.addEventListener('message',on);bc.postMessage({type:'token',token:t});
+  });
+}
+
 // ------------------------------------------------------------ keep alive + start
-setInterval(async()=>{if(loggedIn()&&!S.busy){try{await api('/api/refresh',{method:'POST',json:{}})}catch(e){if(e instanceof AuthError)status('Сессия истекла — войдите снова')}}updateSession()},10*60*1000);
+setInterval(async()=>{if(loggedIn()&&!S.busy){try{await api('/api/refresh',{method:'POST',json:{}})}catch(e){if(e instanceof AuthError){status('Сессия истекла — нажмите закладку «⚡» на сайте Kundoluk');showLogin()}}}updateSession()},10*60*1000);
 window.addEventListener('beforeunload',e=>{if(S.busy){e.preventDefault();e.returnValue=''}});
 renderTiles();updateSession();
 if(LS.get('kd_tab','topics')==='marks')setTab('marks');
-if(loggedIn())loadCatalog();else{
-  const c=LS.get('kd_sched',null);showLogin(loadCatalog);
-  if(c)status('Войдите — расписание обновится автоматически');
-}
+(async()=>{
+  if(fromHash){
+    if(await handOff(fromHash)){
+      document.body.innerHTML='<div style="margin:18vh auto;max-width:420px;text-align:center;font:16px system-ui;color:#134e4a">'
+        +'<h2>✓ Вход выполнен</h2><p>Токен передан в уже открытую вкладку программы — перейдите в неё.</p><p style="color:#6b7280">Эту вкладку можно закрыть.</p></div>';
+      window.close();return;
+    }
+    if(acceptToken(fromHash,'Kundoluk'))return;
+  }
+  if(loggedIn())loadCatalog();else{
+    const c=LS.get('kd_sched',null);showLogin(loadCatalog);
+    if(c)status('Войдите — расписание обновится автоматически');
+  }
+})();
 </script>
 </body>
 </html>
