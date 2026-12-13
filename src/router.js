@@ -13,6 +13,7 @@ import { JournalApi } from './journal.js';
 import * as excel from './excel.js';
 import { Pl3Client, SkudError, skudCells, tokenGuard } from './skud.js';
 import { BadRequest, expires, handlers, JOURNAL } from './service.js';
+import { createRelay } from './relay.js';
 
 /** Проверка (с кэшем на 10 минут), отвечает ли сайт Kundoluk этому серверу. 'ok' | 'blocked'. */
 export function reachability(f = globalThis.fetch, ttlMs = 10 * 60_000) {
@@ -45,8 +46,26 @@ export function createRouter(opts = {}) {
   const pl3 = opts.pl3 || new Pl3Client();
   const guard = opts.tokenGuard || tokenGuard();
   const reach = opts.reach || reachability(sessionOptions.fetch);
+  const relay = opts.relay || createRelay();
   const r = express.Router();
   const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: MAX_EXCEL_BYTES, files: 1 } });
+  // ---- ретранслятор моста. Вкладка Kundoluk шлёт «простые» запросы (text/plain, без предзапроса CORS).
+  const KD_ORIGIN = 'https://kundoluk.edu.gov.kg';
+  r.use('/relay', (req, res, next) => {
+    if (req.get('origin') === KD_ORIGIN) { res.set('Access-Control-Allow-Origin', KD_ORIGIN); res.set('Vary', 'Origin'); }
+    res.set('Cache-Control', 'no-store');
+    if (req.method === 'OPTIONS') { res.set('Access-Control-Allow-Methods', 'POST'); res.set('Access-Control-Allow-Headers', 'Content-Type'); return res.sendStatus(204); }
+    next();
+  }, express.text({ type: () => true, limit: '5mb' }), (req, _res, next) => {
+    try { req.body = typeof req.body === 'string' && req.body ? JSON.parse(req.body) : req.body || {}; } catch { req.body = {}; }
+    next();
+  });
+  const relayErr = (res, e) => res.status(e.status || 500).json({ error: e.message });
+  r.post('/relay/poll', async (req, res) => { try { res.json({ jobs: await relay.poll(req.body.ch) }); } catch (e) { relayErr(res, e); } });
+  r.post('/relay/result', (req, res) => { try { const b = req.body; res.json({ ok: relay.result(b.ch, b.id, b.status, b.text) }); } catch (e) { relayErr(res, e); } });
+  r.post('/relay/call', async (req, res) => { try { res.json(await relay.call(req.body.ch, req.body)); } catch (e) { relayErr(res, e); } });
+  r.post('/relay/status', (req, res) => res.json({ bridge: relay.alive(String(req.body?.ch || '')) }));
+
   r.use(express.json({ limit: '5mb' }));
 
   function session(req) {
