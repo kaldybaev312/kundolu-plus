@@ -84,6 +84,7 @@ footer .st{flex:1;color:var(--muted);font-size:13px;overflow:hidden;text-overflo
 .bar i{display:block;height:100%;width:0;background:var(--primary);transition:width .2s}
 .modal{position:fixed;inset:0;background:rgba(15,23,42,.45);display:none;align-items:center;justify-content:center;z-index:50;padding:16px}
 .modal.on{display:flex}
+#mConfirm{z-index:70}
 .dlg{background:#fff;border-radius:14px;padding:22px;width:100%;max-width:440px;max-height:92vh;overflow:auto;box-shadow:0 20px 50px rgba(0,0,0,.25)}
 .dlg.wide{max-width:680px}
 .dlg h3{margin:0 0 4px;font-size:18px}
@@ -143,6 +144,12 @@ details#lPwd summary{cursor:pointer;color:var(--primary);font-weight:500}
 #skList small{color:var(--muted)}
 .bridge{font-size:12px;padding:3px 9px;border-radius:999px;border:1px solid rgba(255,255,255,.4)}
 .bridge.on{background:rgba(16,185,129,.25)}.bridge.off{background:rgba(245,158,11,.35);cursor:pointer}
+.pl{overflow:auto;border:1px solid var(--border);border-radius:8px;margin-top:10px;font-size:13px;max-height:calc(88vh - 260px);min-height:80px}
+.pl .it{display:flex;gap:10px;align-items:center;padding:7px 10px;border-bottom:1px solid #eef1f5}
+.pl .it .nm{flex:1;min-width:0}
+.pl .it small{color:var(--muted);display:block}
+.pl .it select{max-width:46%}
+.pl .warn2{color:#b45309}.pl .bad2{color:var(--problem)}.pl .ok2{color:var(--done)}
 @media (max-width:980px){
   html,body{height:auto}
   .tablewrap{min-height:55vh}
@@ -162,6 +169,7 @@ details#lPwd summary{cursor:pointer;color:var(--primary);font-weight:500}
   <span class="grow"></span>
   <span class="bridge hide" id="bridgeBadge" title="Запросы к журналу идут через вашу вкладку kundoluk.edu.gov.kg"></span>
   <span class="sess" id="sess">Вход не выполнен</span>
+  <button class="btn hdr" id="bHist" title="Что записано и откат">🕘 История</button>
   <button class="btn hdr" id="bAccount">Войти</button>
 </header>
 
@@ -179,19 +187,24 @@ details#lPwd summary{cursor:pointer;color:var(--primary);font-weight:500}
     <div class="tabpane" id="tabTopics">
     <section class="card">
       <div class="row">
-        <h2 style="margin:0">Тематический план (Excel)</h2>
+        <h2 style="margin:0">Тематический план (КТП: Excel или Word)</h2>
         <span class="subjtitle" id="subjTitle">Предмет не выбран</span>
       </div>
       <div class="row" style="margin-top:10px">
         <label class="btn" for="file">📂 Выбрать файл…</label>
-        <input type="file" id="file" accept=".xlsx,.xlsm" class="hide">
+        <input type="file" id="file" accept=".xlsx,.xlsm,.docx" class="hide">
         <span class="fname muted" id="fname">Файл не выбран</span>
+        <span style="flex:1"></span>
+        <label class="btn accent" for="ktpFiles" title="Выберите сразу все КТП — программа сама определит предметы">📚 КТП для всех предметов…</label>
+        <input type="file" id="ktpFiles" multiple accept=".xlsx,.xlsm,.docx" class="hide">
       </div>
       <div class="fields">
         <label>Лист<select id="sheet" style="min-width:160px"></select></label>
         <label>Столбец темы<input type="text" class="col" id="topicCol" value="B" maxlength="3"></label>
         <label>Столбец ДЗ<input type="text" class="col" id="taskCol" value="C" maxlength="3"></label>
+        <label>Столбец часов<input type="text" class="col" id="hoursCol" value="" maxlength="3" placeholder="—"></label>
         <label>Первая строка<input type="number" class="num" id="startRow" value="2" min="1"></label>
+        <label>Часов на урок<select id="perLesson" title="Тема на 4 часа при 2 часах на урок займёт 2 урока"><option value="0">не учитывать</option><option value="1">1</option><option value="2">2</option><option value="4">4</option></select></label>
         <button class="btn" id="bDetect">Определить столбцы</button>
         <button class="btn" id="bReload">Перечитать</button>
       </div>
@@ -220,6 +233,7 @@ details#lPwd summary{cursor:pointer;color:var(--primary);font-weight:500}
     <section class="card actions">
       <label class="row" style="gap:6px"><input type="checkbox" id="replace" checked> Заменять отличающиеся темы и ДЗ</label>
       <span class="grow"></span>
+      <button class="btn" id="bAll" title="Заполнить темы по всем предметам с КТП">▶ Все предметы…</button>
       <button class="btn" id="bSelect">Выбрать доступные</button>
       <button class="btn danger" id="bStop" disabled>Стоп</button>
       <button class="btn accent" id="bApply">Заполнить выбранные</button>
@@ -349,6 +363,36 @@ details#lPwd summary{cursor:pointer;color:var(--primary);font-weight:500}
   <div class="pl" id="skList"></div>
   <div class="row" style="justify-content:flex-end;margin-top:14px">
     <button class="btn" id="skCancel">Отмена</button><button class="btn accent" id="skOk">Одобрить</button></div>
+</div></div>
+
+<!-- KTP import -->
+<div class="modal" id="mKtp"><div class="dlg wide">
+  <h3>КТП → предметы</h3>
+  <div class="muted">Программа сама определила, какой КТП к какому предмету. Проверьте и поправьте, где нужно.</div>
+  <div class="row" style="margin-top:10px;gap:8px;font-size:13px">Часов на один урок:
+    <select id="kPer"><option value="0">не учитывать</option><option value="1">1</option><option value="2">2</option><option value="4">4</option></select>
+    <span class="muted">тема на 4 ч при 2 ч на урок займёт 2 урока</span></div>
+  <div class="pl" id="kList"></div>
+  <div class="muted" id="kNote" style="font-size:12px;margin-top:8px"></div>
+  <div class="row" style="justify-content:flex-end;margin-top:14px">
+    <button class="btn" id="kCancel">Отмена</button><button class="btn accent" id="kOk">Сохранить привязки</button></div>
+</div></div>
+
+<!-- all subjects -->
+<div class="modal" id="mAll"><div class="dlg wide">
+  <h3>Темы по всем предметам</h3>
+  <div class="muted">Отмеченные предметы будут заполнены по своим КТП с обычной проверкой каждого урока.</div>
+  <div class="pl" id="aList"></div>
+  <div class="row" style="justify-content:flex-end;margin-top:14px">
+    <button class="btn" id="aCancel">Отмена</button><button class="btn accent" id="aOk">Записать</button></div>
+</div></div>
+
+<!-- history -->
+<div class="modal" id="mHist"><div class="dlg wide">
+  <h3>История записей</h3>
+  <div class="muted">Последние записи с этого браузера. «Вернуть» записывает в журнал то, что было до них (с проверкой).</div>
+  <div class="pl" id="hList"></div>
+  <div class="row" style="justify-content:flex-end;margin-top:14px"><button class="btn" id="hClose">Закрыть</button></div>
 </div></div>
 
 <div class="toast" id="toast"></div>
@@ -496,7 +540,7 @@ async function api(path,{method='GET',json,form}={}){
 }
 function setBusy(b,text){
   S.busy=b;S.cancel=false;
-  $('bStop').disabled=!b;$('mStop').disabled=!b;['bApply','bSchedule','bDetect','bReload','mApply','mLoad','aRun'].forEach(id=>$(id).disabled=b);
+  $('bStop').disabled=!b;$('mStop').disabled=!b;['bApply','bSchedule','bDetect','bReload','mApply','mLoad','aRun','bAll'].forEach(id=>$(id).disabled=b);
   if(text)status(text);if(!b)progress(0,0);
   updateApplyLabel();
 }
@@ -519,8 +563,12 @@ function confirmBox(title,text,ask=true){
 
 // ------------------------------------------------------------ IndexedDB for Excel files
 const DB={_db:null,
-  open(){return this._db||(this._db=new Promise((res,rej)=>{const q=indexedDB.open('kundoluk',1);
-    q.onupgradeneeded=()=>q.result.createObjectStore('files');q.onsuccess=()=>res(q.result);q.onerror=()=>rej(q.error)}))},
+  open(){return this._db||(this._db=new Promise((res,rej)=>{const q=indexedDB.open('kundoluk',2);
+    q.onupgradeneeded=()=>{const db=q.result;if(!db.objectStoreNames.contains('files'))db.createObjectStore('files');
+      if(!db.objectStoreNames.contains('history'))db.createObjectStore('history',{keyPath:'id',autoIncrement:true})};
+    q.onsuccess=()=>res(q.result);q.onerror=()=>rej(q.error)}))},
+  async hist(entry){const db=await this.open();return new Promise((res,rej)=>{const t=db.transaction('history','readwrite');const r=t.objectStore('history').put(entry);r.onsuccess=()=>res(r.result);t.onerror=()=>rej(t.error)})},
+  async histAll(){const db=await this.open();return new Promise((res,rej)=>{const q=db.transaction('history').objectStore('history').getAll();q.onsuccess=()=>res(q.result||[]);q.onerror=()=>rej(q.error)})},
   async put(k,v){const db=await this.open();return new Promise((res,rej)=>{const t=db.transaction('files','readwrite');t.objectStore('files').put(v,k);t.oncomplete=res;t.onerror=()=>rej(t.error)})},
   async get(k){const db=await this.open();return new Promise((res,rej)=>{const q=db.transaction('files').objectStore('files').get(k);q.onsuccess=()=>res(q.result);q.onerror=()=>rej(q.error)})}};
 
@@ -609,13 +657,14 @@ $('bToggleSide').onclick=()=>{const c=$('side').classList.toggle('collapsed');$(
 function binding(key){return (LS.get(K('kd_subj'),{}))[key]||null}
 function saveBinding(){
   if(!S.subject)return;const all=LS.get(K('kd_subj'),{});
-  all[S.subject.key]={fileName:S.file?S.file.name:'',...layout(),keep_blank:$('keepBlank').checked};LS.set(K('kd_subj'),all);
+  all[S.subject.key]={fileName:S.file?S.file.name:'',...layout(),keep_blank:$('keepBlank').checked,per_lesson:+$('perLesson').value};LS.set(K('kd_subj'),all);
 }
-function layout(){return{sheet:$('sheet').value,topic_col:$('topicCol').value.trim().toUpperCase(),task_col:$('taskCol').value.trim().toUpperCase(),start_row:$('startRow').value}}
+function layout(){return{sheet:$('sheet').value,topic_col:$('topicCol').value.trim().toUpperCase(),task_col:$('taskCol').value.trim().toUpperCase(),hours_col:$('hoursCol').value.trim().toUpperCase(),start_row:$('startRow').value}}
 function setLayout(l){
   if(!l)return;
   if(l.sheet&&![...$('sheet').options].some(o=>o.value===l.sheet))setSheets([...[...$('sheet').options].map(o=>o.value),l.sheet]);
-  $('sheet').value=l.sheet||$('sheet').value;$('topicCol').value=l.topic_col;$('taskCol').value=l.task_col;$('startRow').value=l.start_row;
+  $('sheet').value=l.sheet||$('sheet').value;$('topicCol').value=l.topic_col;$('taskCol').value=l.task_col??'';$('hoursCol').value=l.hours_col||'';$('startRow').value=l.start_row;
+  if(l.per_lesson!==undefined)$('perLesson').value=String(l.per_lesson||0);
 }
 function setSheets(names){$('sheet').innerHTML=names.map(n=>`<option>${esc(n)}</option>`).join('')}
 
@@ -626,7 +675,7 @@ async function selectSubject(s){
   if(window.innerWidth<=980){$('side').classList.add('collapsed');$('bToggleSide').textContent='Развернуть'}
   $('subjTitle').textContent=`${s.grade} · ${s.title}`;
   marksSubject();
-  clearPlan();S.first=null;setSheets([]);setLayout({sheet:'',topic_col:'B',task_col:'C',start_row:2});$('keepBlank').checked=true;
+  clearPlan();S.first=null;setSheets([]);setLayout({sheet:'',topic_col:'B',task_col:'C',hours_col:'',start_row:2,per_lesson:0});$('keepBlank').checked=true;
   const b=binding(s.key);let file=null;const gen=S.fileGen=(S.fileGen||0)+1;
   try{file=await DB.get(K(s.key))}catch{}
   if(S.subject!==s||S.fileGen!==gen)return;   // пока искали сохранённый файл, пользователь выбрал свой
@@ -653,7 +702,7 @@ async function inspect(detect,keepLayout){
     if(S.subject!==subj)return false;
     const prev=layout();setSheets(r.sheets);
     if(keepLayout&&r.sheets.includes(prev.sheet)){setLayout(prev)}
-    else if(detect&&r.layout){setLayout(r.layout);toast(`Найдены столбцы: тема ${r.layout.topic_col}, ДЗ ${r.layout.task_col}, лист «${r.layout.sheet}», данные со строки ${r.layout.start_row}`)}
+    else if(detect&&r.layout){setLayout({...r.layout,per_lesson:r.layout.hours_col?2:0});toast(`Найдено: тема ${r.layout.topic_col}`+(r.layout.task_col?`, ДЗ ${r.layout.task_col}`:', без ДЗ')+(r.layout.hours_col?`, часы ${r.layout.hours_col} (2 ч на урок)`:'')+`, «${r.layout.sheet}», со строки ${r.layout.start_row}`+(r.summary?` · тем: ${r.summary.topics}`:''),7000)}
     else if(detect){if(!r.sheets.includes(prev.sheet))$('sheet').value=r.sheets[0]||'';
       toast('Заголовки «Тема» и «Домашнее задание» не найдены. Укажите столбцы вручную.')}
     else if(!r.sheets.includes(prev.sheet))$('sheet').value=r.sheets[0]||'';
@@ -665,7 +714,8 @@ $('bDetect').onclick=()=>S.file?inspect(true,false):toast('Сначала выб
 $('bReload').onclick=()=>preview();
 $('sheet').onchange=()=>preview();
 $('keepBlank').onchange=()=>preview();
-['topicCol','taskCol','startRow'].forEach(id=>$(id).addEventListener('keydown',e=>{if(e.key==='Enter')preview()}));
+$('perLesson').onchange=()=>preview();
+['topicCol','taskCol','hoursCol','startRow'].forEach(id=>$(id).addEventListener('keydown',e=>{if(e.key==='Enter')preview()}));
 
 // ------------------------------------------------------------ preview / plan
 function clearPlan(){S.rows=[];S.items=[];S.overrides={};S.state=null;S.selected.clear();renderTable();renderTiles();$('first').innerHTML=''}
@@ -676,7 +726,7 @@ async function preview(){
   if(!/^\d+$/.test(String(l.start_row))||+l.start_row<1){toast('«Первая строка» должна быть числом ≥ 1');return}
   await run('Чтение Excel и журнала…',async()=>{
     const [rows,state]=await Promise.all([
-      api('/api/excel/rows',{method:'POST',form:excelForm({...l,keep_blank:$('keepBlank').checked?'1':'0'})}),
+      api('/api/excel/rows',{method:'POST',form:excelForm({...l,keep_blank:$('keepBlank').checked?'1':'0',per_lesson:$('perLesson').value})}),
       api('/api/state',{method:'POST',json:{lessons:subj.lessons}})]);
     if(S.subject!==subj)return;
     S.rows=rows.rows;S.state=state;S.overrides={};saveBinding();
@@ -776,7 +826,7 @@ async function apply(){
   if(nRep&&!replace)text+=` (ещё ${nRep} пропустим: замена выключена)`;
   if(!await confirmBox('Подтверждение',text))return;
   const lessons=S.state.lessons,subj=S.subject;
-  const counts={},problems=[];let stopped=false;
+  const counts={},problems=[];let stopped=false;const hist=[];
   await run('Запись в журнал…',async()=>{
     for(let n=0;n<todo.length;n++){
       if(S.cancel){stopped=true;break}
@@ -788,10 +838,12 @@ async function apply(){
       const upd={...it,status:r.status,tag:r.tag,current:keepOld?it.current:r.current,writable:false,message:r.message};
       S.items[it.index]=upd;S.selected.delete(it.index);updateRow(upd);renderTiles();updateApplyLabel();
       counts[r.status]=(counts[r.status]||0)+1;
+      if(WRITTEN.has(r.status))hist.push({lesson:l,siblings,before:it.current,after:r.current,status:r.status});
       if(r.message||r.tag==='problem')problems.push(`${fmtDay(l.day)}: ${r.message||r.status}`);
       progress(n+1,todo.length);status(`Записано ${n+1} из ${todo.length}`);
       if(r.stop){stopped=true;break}
     }
+    await saveHist('topics',subj,hist);
     const summary=Object.entries(counts).map(([k,v])=>`${k}: ${v}`).join('\n')||'Ничего не обработано';
     status('Готово. '+summary.replace(/\n/g,'; ')+(stopped?' (остановлено)':''));
     const err=counts['Ошибка — остановлено'];
@@ -1057,7 +1109,10 @@ $('mApply').onclick=async()=>{
       const [c,list]=todo[i],col=M.cols[c];
       status(`Урок ${fmtDay(col.day)} (${i+1} из ${todo.length})…`);progress(i,todo.length);
       const lesson=S.subject.lessons.find(l=>l.id===col.id);
+      const beforeOf=new Map(list.map(x=>[x.studentId,cur(x.r,c).map(mText)]));
       const r=await api('/api/marks/write',{method:'POST',json:{lesson,marks:list.map(x=>({studentId:x.studentId,value:x.value})),replace:$('mReplace').checked}});
+      const mh=(r.rows||[]).filter(x=>x.status==='Поставлено'||x.status==='Заменено').map(x=>({lesson,studentId:x.studentId,name:x.name,before:beforeOf.get(x.studentId)||[],after:(x.current||[]).map(mText).join(' ')}));
+      if(mh.length)await saveHist('marks',S.subject,mh);
       if(r.grid){const fresh=new Map(r.grid.students.map(s=>[s.id,s]));M.grid.students.forEach(st=>{const f=fresh.get(st.id);if(f){if(f.marks[col.id])st.marks[col.id]=f.marks[col.id];else delete st.marks[col.id]}})}
       for(const row of r.rows||[]){if(row.status==='Без изменений')continue;const rr=M.grid.students.findIndex(s=>s.id===row.studentId);if(rr<0)continue;
         counts[row.status]=(counts[row.status]||0)+1;const ok=['Поставлено','Заменено','Совпадает'].includes(row.status);
@@ -1150,6 +1205,189 @@ $('skOk').onclick=()=>{
   $('mSkud').classList.remove('on');paintAll();skInfo($('sInfo').textContent,$('sInfo').title);
   toast(`Одобрено ${n} «Н» — они в таблице. Проверьте и нажмите «Записать».`,6000);
 };
+
+
+// ------------------------------------------------------------ КТП для всех предметов: один раз загрузить, программа определит
+const WRITTEN=new Set(['Заполнено','Заменено','Заполнено, замена выключена']);
+const KT={infos:[],assign:{}};
+const TR={а:'a',б:'b',в:'v',г:'g',д:'d',е:'e',ё:'e',ж:'zh',з:'z',и:'i',й:'y',к:'k',л:'l',м:'m',н:'n',о:'o',ө:'o',п:'p',р:'r',с:'s',т:'t',у:'u',ү:'u',ф:'f',х:'h',ц:'c',ч:'ch',ш:'sh',щ:'sh',ъ:'',ы:'y',ь:'',э:'e',ю:'yu',я:'ya',ң:'n'};
+const lat=x=>String(x||'').toLowerCase().replace(/[а-яёөүң]/g,c=>TR[c]??c);
+const STOP=new Set(['predm','disci','plan','kalen','temat','gruppa','grupp','licey','litse','kurs','chasa','chasy','xlsx','docx','kopiy','novyy']);
+const toks=x=>new Set(lat(x).split(/[^a-z0-9]+/).filter(w=>w.length>=3&&!/^\d+$/.test(w)).map(w=>w.slice(0,5)).filter(w=>!STOP.has(w)));
+const gkey=g=>lat(g).replace(/[^a-z0-9]/g,'').slice(0,6);
+function ktpScore(info,subj){
+  const T=toks(info.file.name+' '+(info.title||'')),Sx=toks(subj.subjectName);
+  if(!Sx.size)return{name:0,grade:false};
+  let hit=0;Sx.forEach(w=>{if(T.has(w))hit++});
+  const flat=lat(info.file.name+' '+(info.title||'')).replace(/[^a-z0-9]/g,'');
+  const gk=gkey(subj.grade);
+  return{name:hit/Sx.size,grade:gk.length>=3&&flat.includes(gk)};
+}
+function ktpMatch(){
+  KT.assign={};
+  for(const subj of S.subjects){
+    let best=-1,bs=0,bg=false;
+    KT.infos.forEach((info,i)=>{if(!info.layout)return;const sc=ktpScore(info,subj);if(sc.name<0.5)return;
+      const v=sc.name+(sc.grade?1:0);if(v>bs){bs=v;best=i;bg=sc.grade}});
+    KT.assign[subj.key]=best;
+  }
+}
+function ktpRender(){
+  const used=new Set(Object.values(KT.assign));
+  $('kList').innerHTML=S.subjects.map(subj=>{
+    const i=KT.assign[subj.key]??-1,b=binding(subj.key);
+    const opts=['<option value="-1">'+(b?'— оставить как есть ('+esc(b.fileName||'файл')+')':'— без КТП')+'</option>']
+      .concat(KT.infos.map((info,j)=>info.layout?`<option value="${j}" ${j===i?'selected':''}>${esc(info.file.name)} · тем ${info.summary?.topics??'?'}</option>`:'')).join('');
+    const info=KT.infos[i];
+    const note=info?`тема ${info.layout.topic_col}${info.layout.task_col?', ДЗ '+info.layout.task_col:', без ДЗ'}${info.layout.hours_col?', часы '+info.layout.hours_col:''} · «${esc(info.summary?.first||'')}» … «${esc(info.summary?.last||'')}»`:'';
+    return `<div class="it"><div class="nm">${esc(subj.grade)} · ${esc(subj.title)}<small>${note}</small></div><select data-k="${esc(subj.key)}">${opts}</select></div>`;
+  }).join('');
+  const lost=KT.infos.filter((x,i)=>!x.layout||!used.has(i));
+  $('kNote').innerHTML=lost.length?'Не привязаны: '+lost.map(x=>esc(x.file.name)+(x.error?` (${esc(x.error)})`:!x.layout?' (не нашёл столбец «Тема»)':'')).join(', '):'';
+  $('kList').querySelectorAll('select').forEach(sel=>sel.onchange=()=>{KT.assign[sel.dataset.k]=+sel.value;ktpRender()});
+}
+$('ktpFiles').onchange=async()=>{
+  const files=[...$('ktpFiles').files];$('ktpFiles').value='';
+  if(!files.length)return;
+  if(!S.subjects.length)return toast('Сначала войдите — нужен список предметов');
+  const ok=await run('Разбор КТП…',async()=>{
+    KT.infos=[];
+    for(let i=0;i<files.length;i++){const f=files[i];status(`Разбор ${f.name} (${i+1} из ${files.length})…`);progress(i,files.length);
+      const fd=new FormData();fd.append('file',f,f.name);
+      try{KT.infos.push({file:f,...await api('/api/excel/inspect',{method:'POST',form:fd})})}catch(e){KT.infos.push({file:f,error:e.message})}}
+    ktpMatch();return true;
+  });
+  if(!ok)return;
+  $('kPer').value=KT.infos.some(x=>x.layout?.hours_col)?'2':'0';
+  ktpRender();$('mKtp').classList.add('on');
+};
+$('kCancel').onclick=()=>$('mKtp').classList.remove('on');
+$('kOk').onclick=async()=>{
+  const all=LS.get(K('kd_subj'),{});let n=0;
+  for(const subj of S.subjects){const i=KT.assign[subj.key];const info=KT.infos[i];if(!info||!info.layout)continue;
+    try{await DB.put(K(subj.key),info.file)}catch{toast('Браузер не дал сохранить файл');continue}
+    all[subj.key]={fileName:info.file.name,...info.layout,keep_blank:true,per_lesson:+$('kPer').value};n++}
+  LS.set(K('kd_subj'),all);$('mKtp').classList.remove('on');
+  toast(`КТП привязаны к ${n} предметам. Теперь «▶ Все предметы…» или откройте предмет слева.`,7000);
+  if(S.subject){const cur=S.subject;S.subject=null;selectSubject(cur)}
+};
+
+// ------------------------------------------------------------ все предметы одной кнопкой
+async function planFor(subj){
+  const b=binding(subj.key);if(!b)return{subj,skip:'нет КТП'};
+  let file=null;try{file=await DB.get(K(subj.key))}catch{}
+  if(!file)return{subj,skip:'файл КТП не сохранён в браузере'};
+  const fd=new FormData();fd.append('file',file,file.name);
+  for(const k of ['sheet','topic_col','task_col','hours_col','start_row'])fd.append(k,b[k]??'');
+  fd.append('keep_blank',b.keep_blank===false?'0':'1');fd.append('per_lesson',b.per_lesson||0);
+  const rows=(await api('/api/excel/rows',{method:'POST',form:fd})).rows;
+  const state=await api('/api/state',{method:'POST',json:{lessons:subj.lessons}});
+  const plan=await api('/api/plan',{method:'POST',json:{rows,lessons:state.lessons,currents:state.currents,conflicts:state.conflicts,window:state.window,first:null}});
+  return{subj,state,items:plan.items,auto:plan.auto};
+}
+const AL={plans:[]};
+$('bAll').onclick=async()=>{
+  if(!loggedIn())return showLogin();
+  const subs=S.subjects.filter(x=>binding(x.key));
+  if(!subs.length)return confirmBox('Нет КТП','Сначала привяжите КТП: «📚 КТП для всех предметов…» или файл у каждого предмета.',false);
+  await run('Подготовка по всем предметам…',async()=>{
+    AL.plans=[];
+    for(let i=0;i<subs.length;i++){status(`Читаю журнал: ${subs[i].grade} · ${subs[i].title} (${i+1} из ${subs.length})`);progress(i,subs.length);
+      if(S.cancel)break;
+      try{AL.plans.push(await planFor(subs[i]))}catch(e){if(e instanceof AuthError||e instanceof BridgeError)throw e;AL.plans.push({subj:subs[i],skip:e.message})}}
+  },()=>$('bAll').click());
+  if(!AL.plans.length)return;
+  const rep=$('replace').checked;
+  $('aList').innerHTML=AL.plans.map((p,i)=>{
+    if(p.skip)return `<div class="it"><input type="checkbox" disabled><div class="nm">${esc(p.subj.grade)} · ${esc(p.subj.title)}<small class="bad2">${esc(p.skip)}</small></div></div>`;
+    const fill=p.items.filter(x=>x.status==='Заполнить').length,repl=p.items.filter(x=>x.status==='Заменить').length;
+    const n=fill+(rep?repl:0),start=p.auto==null;
+    const note=`заполнить ${fill}`+(repl?`, заменить ${repl}${rep?'':' (замена выключена)'}`:'')+(start?' · ⚠ начало плана не найдено по темам — с первого урока года, проверьте вручную':' · начало найдено по темам');
+    return `<label class="it"><input type="checkbox" data-i="${i}" ${n&&!start?'checked':''} ${n?'':'disabled'}><div class="nm">${esc(p.subj.grade)} · ${esc(p.subj.title)}<small class="${start?'warn2':''}">${note}</small></div></label>`;
+  }).join('');
+  $('mAll').classList.add('on');
+};
+$('aCancel').onclick=()=>$('mAll').classList.remove('on');
+$('aOk').onclick=async()=>{
+  const chosen=[...$('aList').querySelectorAll('input:checked')].map(x=>AL.plans[+x.dataset.i]);
+  $('mAll').classList.remove('on');if(!chosen.length)return;
+  const rep=$('replace').checked,lines=[];let stopped=false;
+  await run('Запись по всем предметам…',async()=>{
+    const total=chosen.reduce((a,p)=>a+p.items.filter(x=>x.status==='Заполнить'||(rep&&x.status==='Заменить')).length,0);let done=0;
+    for(const p of chosen){
+      const todo=p.items.filter(x=>x.status==='Заполнить'||(rep&&x.status==='Заменить'));
+      const counts={},hist=[];
+      for(const it of todo){
+        if(S.cancel){stopped=true;break}
+        const l=it.lesson,siblings=p.state.lessons.filter(x=>x.id&&x.day===l.day);
+        status(`${p.subj.title}: ${fmtDay(l.day)} (${++done} из ${total})`);progress(done,total);
+        const r=await api('/api/write',{method:'POST',json:{lesson:l,siblings,wanted:it.wanted,replace:rep}});
+        counts[r.status]=(counts[r.status]||0)+1;
+        if(WRITTEN.has(r.status))hist.push({lesson:l,siblings,before:it.current,after:r.current,status:r.status});
+        if(r.stop){stopped=true;lines.push(`⛔ ${p.subj.title}, ${fmtDay(l.day)}: ${r.message}`);break}
+      }
+      await saveHist('topics',p.subj,hist);
+      lines.push(`${p.subj.grade} · ${p.subj.title}: `+(Object.entries(counts).map(([k,v])=>`${k} ${v}`).join(', ')||'ничего'));
+      if(stopped)break;
+    }
+    status('Готово по всем предметам'+(stopped?' (остановлено)':''));
+    await confirmBox(stopped?'Остановлено':'Готово',lines.join('\n')+(stopped?'\n\nПроверьте журнал на сайте Kundoluk.':''),false);
+  },null);
+  if(S.subject&&chosen.some(p=>p.subj.key===S.subject.key))preview();   // после окончания записи, а не во время
+};
+
+// ------------------------------------------------------------ история и откат
+async function saveHist(kind,subj,items){
+  if(!items||!items.length)return;
+  try{await DB.hist({at:new Date().toISOString(),account:S.account,kind,subject:subj?`${subj.grade} · ${subj.title}`:'',items})}catch{}
+}
+const short=x=>{x=String(x||'');return x.length>40?x.slice(0,39)+'…':x};
+async function histRender(){
+  let list=[];try{list=(await DB.histAll()).filter(e=>e.account===S.account).sort((a,b)=>b.id-a.id).slice(0,60)}catch{}
+  $('hList').innerHTML=list.length?list.map(e=>{
+    const when=new Date(e.at).toLocaleString('ru-RU',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'});
+    const kind=e.kind==='topics'?'Темы и ДЗ':e.kind==='marks'?'Оценки':'Откат';
+    const sample=e.items.slice(0,3).map(x=>e.kind==='marks'||x.studentId?`${esc(short(x.name))}: ${esc(x.before.join(' ')||'—')} → ${esc(x.after)}`
+      :`${fmtDay(x.lesson.day)}: «${esc(short(x.before.topic||x.before.task||''))||'пусто'}» → «${esc(short(x.after.topic))}»`).join('<br>');
+    const can=e.kind!=='rollback'&&!e.rolledBack;
+    return `<div class="it"><div class="nm"><b>${when}</b> · ${kind} · ${esc(e.subject)} · ${e.items.length} шт.${e.rolledBack?' <span class="ok2">· возвращено</span>':''}<small>${sample}${e.items.length>3?'<br>…':''}</small></div>`
+      +(can?`<button class="btn sm" data-h="${e.id}">Вернуть как было</button>`:'')+'</div>';
+  }).join(''):'<div class="it">Пока ничего не записано</div>';
+  $('hList').querySelectorAll('[data-h]').forEach(b=>b.onclick=()=>rollback(list.find(e=>e.id===+b.dataset.h)));
+}
+$('bHist').onclick=()=>{histRender();$('mHist').classList.add('on')};
+$('hClose').onclick=()=>$('mHist').classList.remove('on');
+async function rollback(e){
+  if(!e)return;
+  if(!loggedIn())return showLogin();
+  const marks=e.kind==='marks';
+  const items=marks?e.items.filter(x=>x.before.length===1):e.items;
+  const skipped=marks?e.items.length-items.length:0;
+  if(!items.length)return confirmBox('Нечего вернуть','Эти оценки ставились в пустые ячейки. Удалять оценки программа пока не умеет — уберите их на сайте Kundoluk.',false);
+  if(!await confirmBox('Вернуть как было?',`${e.subject}\n${items.length} шт. будут записаны как до изменения`+(skipped?`\n${skipped} оценок поставлены в пустые ячейки — их нужно удалить на сайте вручную`:'')+(marks?'':'\nПустые темы/ДЗ будут очищены.')))return;
+  $('mHist').classList.remove('on');
+  const counts={},back=[];let stopped=false,msg='';
+  await run('Возврат…',async()=>{
+    if(marks){
+      const byL=new Map();items.forEach(x=>{const k=x.lesson.id;if(!byL.has(k))byL.set(k,[]);byL.get(k).push(x)});
+      for(const [,list] of byL){
+        const r=await api('/api/marks/write',{method:'POST',json:{lesson:list[0].lesson,marks:list.map(x=>({studentId:x.studentId,value:x.before[0]})),replace:true}});
+        for(const row of r.rows||[])if(row.status!=='Без изменений'){counts[row.status]=(counts[row.status]||0)+1;
+          if(row.status==='Заменено'){const it=list.find(x=>x.studentId===row.studentId);if(it)back.push({...it,before:[it.after],after:it.before[0]})}}
+        if(r.stop){stopped=true;msg=r.message;break}
+      }
+    }else{
+      for(let n=0;n<items.length;n++){const x=items[n];status(`Возврат ${n+1} из ${items.length}`);progress(n+1,items.length);
+        const r=await api('/api/write',{method:'POST',json:{lesson:x.lesson,siblings:x.siblings,wanted:x.before,replace:true,clear:true}});
+        counts[r.status]=(counts[r.status]||0)+1;
+        if(WRITTEN.has(r.status))back.push({lesson:x.lesson,siblings:x.siblings,before:x.after,after:r.current,status:r.status});
+        if(r.stop){stopped=true;msg=r.message;break}}
+    }
+    if(back.length){try{await DB.hist({...e,rolledBack:true});await DB.hist({at:new Date().toISOString(),account:S.account,kind:'rollback',subject:e.subject,items:back})}catch{}}
+    await confirmBox(stopped?'Остановлено':'Возвращено',(Object.entries(counts).map(([k,v])=>`${k}: ${v}`).join('\n')||'Ничего не изменено')+(msg?'\n\n'+msg:''),false);
+  },null);
+  if(S.subject&&e.subject===`${S.subject.grade} · ${S.subject.title}`){if(marks)M.grid&&marksLoad();else preview()}
+}
 
 // ------------------------------------------------------------ быстрый вход: закладка на сайте Kundoluk
 const APP_URL=location.origin+location.pathname;

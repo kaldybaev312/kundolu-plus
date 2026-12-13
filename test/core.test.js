@@ -216,3 +216,13 @@ test('excel: detect on second sheet, merged cells, blanks, formulas, dates', asy
   await assert.rejects(excel.openWorkbook(Buffer.from('x'), 'a.xls'), /xlsx/);
   await assert.rejects(excel.openWorkbook(Buffer.from('not a zip'), 'a.xlsx'), excel.ExcelError);
 });
+
+test('rollback clear: empty value clears only with clear flag, verified', async () => {
+  const a = lesson('2026-11-16'), b = lesson('2026-11-17');
+  const api = new FakeJournal([a, b], { [a.id]: C('Тема', 'ДЗ'), [b.id]: C('Другая', '') });
+  assert.equal((await writeLesson(api, a, [a], C('', ''), true)).status, Status.NO_DATA);   // обычная запись не очищает
+  const r = await writeLesson(api, a, [a], C('', ''), true, { clear: true });
+  assert.equal(r.status, Status.REPLACED);
+  assert.deepEqual(api.contents.get(a.id), C('', ''));
+  assert.deepEqual(api.contents.get(b.id), C('Другая', ''));
+});

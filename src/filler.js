@@ -29,14 +29,15 @@ async function readDay(api, lesson, siblings) {
  * siblings — все уроки этого предмета в тот же день (включая lesson).
  * @returns {Promise<{current, status}>}
  */
-export async function writeLesson(api, lesson, siblings, wanted, allowReplace) {
-  if (isEmpty(wanted)) return { current: EMPTY, status: Status.NO_DATA };
+export async function writeLesson(api, lesson, siblings, wanted, allowReplace, { clear = false } = {}) {
+  // clear — только для «Вернуть как было»: пустое значение очищает поле. Обычная запись никогда не очищает.
+  if (isEmpty(wanted) && !clear) return { current: EMPTY, status: Status.NO_DATA };
   if (!siblings.some((s) => s.id === lesson.id)) siblings = [...siblings, lesson];
   let [before, currents] = await readDay(api, lesson, siblings);
   if (!dayConsistent(before.get(lesson.day), [...currents.values()])) throw new RowConflict('Список тем и тема урока не совпадают');
   const initial = currents.get(lesson.id);
   let current = initial;
-  const fields = changedFields(current, wanted);
+  const fields = changedFields(current, wanted, { clear });
   if (!fields.length) return { current, status: Status.MATCH };
   const blocked = fields.filter((f) => current[f] && !allowReplace);
   const todo = fields.filter((f) => !blocked.includes(f));
@@ -81,13 +82,13 @@ export async function writeLesson(api, lesson, siblings, wanted, allowReplace) {
  * Обработать один урок пакета: свежий период → проверки → запись.
  * Возвращает итог; stop: true — пакет нужно прекратить.
  */
-export async function processLesson(api, lesson, siblings, wanted, allowReplace, window) {
+export async function processLesson(api, lesson, siblings, wanted, allowReplace, window, { clear = false } = {}) {
   const out = (status, current = EMPTY, message = '') =>
     ({ status, tag: STATUS_TAG[status] || 'neutral', stop: status === Status.ERROR, current, message });
   if (!lesson.id) return out(Status.NO_ID);
   if (!inWindow(lesson.day, window)) return out(Status.CLOSED);
   try {
-    const { current, status } = await writeLesson(api, lesson, siblings, wanted, allowReplace);
+    const { current, status } = await writeLesson(api, lesson, siblings, wanted, allowReplace, { clear });
     return out(status, current);
   } catch (e) {
     if (e instanceof RowConflict) return out(Status.CONFLICT, EMPTY, e.message);

@@ -5,8 +5,8 @@ export const norm = (text) => String(text ?? '').replace(/\s+/g, ' ').trim().toL
 export const same = (a, b) => norm(a) === norm(b);
 
 /** Поля, которые Excel заполняет и которые отличаются от журнала. Пустая ячейка Excel журнал не очищает. */
-export const changedFields = (current, wanted) =>
-  ['topic', 'task'].filter((f) => wanted[f] && !same(wanted[f], current[f]));
+export const changedFields = (current, wanted, { clear = false } = {}) =>
+  ['topic', 'task'].filter((f) => (wanted[f] || (clear && current[f])) && !same(wanted[f], current[f]));
 
 export function compare(current, wanted) {
   if (isEmpty(wanted)) return Status.NO_DATA;

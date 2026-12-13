@@ -76,7 +76,7 @@ export const handlers = {
     if (!lesson.id) throw new BadRequest('У урока нет ID — запись невозможна');
     const siblings = (b.siblings || []).map(lessonIn).filter((l) => l.id && l.day === lesson.day);
     const window = await api.editWindow(today);
-    return processLesson(api, lesson, siblings, contentIn(b.wanted), Boolean(b.replace), window);
+    return processLesson(api, lesson, siblings, contentIn(b.wanted), Boolean(b.replace) || Boolean(b.clear), window, { clear: Boolean(b.clear) });
   },
 
   'POST /marks/grid': async ({ api, body }) => {

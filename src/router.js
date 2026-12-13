@@ -11,6 +11,7 @@ import { ApiError, AuthRequired, NetworkError } from './http.js';
 import { Session, tokenExpiry } from './auth.js';
 import { JournalApi } from './journal.js';
 import * as excel from './excel.js';
+import * as ktp from './ktp.js';
 import { Pl3Client, SkudError, skudCells, tokenGuard } from './skud.js';
 import { BadRequest, expires, handlers, JOURNAL } from './service.js';
 import { createRelay } from './relay.js';
@@ -124,26 +125,42 @@ export function createRouter(opts = {}) {
     }));
   }
 
-  // ------------------------------------------------------------ excel
-  async function workbook(req) {
+  // ------------------------------------------------------------ КТП / Excel / Word
+  async function book(req) {
     if (!req.file) throw new BadRequest('Файл не передан');
-    return excel.openWorkbook(req.file.buffer, req.file.originalname);
+    const name = req.file.originalname || '';
+    if (!/\.(xlsx|xlsm|docx|doc)$/i.test(name)) throw new excel.ExcelError('Нужен файл Excel (.xlsx) или Word (.docx)');
+    return ktp.openBook(req.file.buffer, name);
   }
+  const layoutIn = (f) => {
+    const start = Number(f.start_row ?? 2);
+    if (!Number.isInteger(start)) throw new BadRequest('«Первая строка» должна быть числом');
+    const col = (v, d) => String(v ?? d).trim().toUpperCase();
+    return { sheet: f.sheet || '', topic_col: col(f.topic_col, 'B'), task_col: col(f.task_col, ''), hours_col: col(f.hours_col, ''), start_row: start };
+  };
 
+  /** Листы/таблицы, найденные столбцы, заголовок файла (для определения предмета), сводка. */
   r.post('/excel/inspect', upload.single('file'), wrap(async (req, res) => {
-    const wb = await workbook(req);
-    res.json({ sheets: excel.sheetNames(wb), layout: excel.detectLayoutAny(wb, req.body?.sheet || '') });
+    const b = await book(req);
+    const layout = ktp.detectBook(b, req.body?.sheet || '');
+    let summary = null;
+    if (layout) {
+      const rows = ktp.rowsFromGrid(b.grid(layout.sheet), layout, { keepBlank: false });
+      summary = { topics: rows.length, first: rows[0]?.topic || '', last: rows.at(-1)?.topic || '' };
+    }
+    res.json({ kind: b.kind, sheets: b.names, layout, title: b.title, summary });
   }));
 
   r.post('/excel/rows', upload.single('file'), wrap(async (req, res) => {
     const f = req.body || {};
-    const start = Number(f.start_row ?? 2);
-    if (!Number.isInteger(start)) throw new BadRequest('«Первая строка» должна быть числом');
-    const wb = await workbook(req);
-    const layout = { sheet: f.sheet || '', topic_col: String(f.topic_col || 'B').trim().toUpperCase(),
-      task_col: String(f.task_col || 'C').trim().toUpperCase(), start_row: start };
+    const layout = layoutIn(f);
+    if (!layout.topic_col) throw new BadRequest('Укажите столбец темы');
+    const b = await book(req);
     const keepBlank = !['0', 'false', ''].includes(String(f.keep_blank ?? '1'));
-    res.json({ rows: excel.readRows(wb, layout, keepBlank) });
+    const hoursPerLesson = Math.max(0, Math.min(8, Number(f.per_lesson) || 0));
+    const grid = b.grid(layout.sheet && b.names.includes(layout.sheet) ? layout.sheet : b.names[0]);
+    if (layout.sheet && !b.names.includes(layout.sheet)) throw new excel.ExcelError(`Лист «${layout.sheet}» не найден`);
+    res.json({ rows: ktp.rowsFromGrid(grid, layout, { keepBlank, hoursPerLesson }) });
   }));
 
   // ------------------------------------------------------------ СКУД (pl3service)

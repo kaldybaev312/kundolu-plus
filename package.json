@@ -1,6 +1,6 @@
 {
   "name": "kundoluk-web",
-  "version": "20.0.0",
+  "version": "21.0.0",
   "description": "Э-Күндөлүк: перенос тем и ДЗ из Excel в электронный журнал (веб-версия на Node.js)",
   "type": "module",
   "main": "src/index.js",
@@ -13,6 +13,7 @@
   },
   "dependencies": {
     "exceljs": "^4.4.0",
+    "jszip": "^3.10.1",
     "express": "^4.21.2",
     "multer": "^2.0.0"
   }

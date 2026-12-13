@@ -69,7 +69,8 @@ test('full flow: schedule → catalog → excel → state → plan → write', a
   assert.equal(subjects[0].grade, 'ИТ-21');
 
   const ins = await (await fetch(base + '/api/excel/inspect', { method: 'POST', body: await form({ sheet: 'Лист1' }) })).json();
-  assert.deepEqual(ins.layout, { sheet: 'Темы и ДЗ', topic_col: 'B', task_col: 'C', start_row: 2 });
+  assert.deepEqual(ins.layout, { sheet: 'Темы и ДЗ', topic_col: 'B', task_col: 'C', hours_col: '', start_row: 2 });
+  assert.equal(ins.summary.topics, 3);
   assert.deepEqual(ins.sheets, ['Лист1', 'Темы и ДЗ']);
   const { rows } = await (await fetch(base + '/api/excel/rows', { method: 'POST', body: await form({ ...ins.layout, keep_blank: 1 }) })).json();
   assert.deepEqual(rows.map((r) => r.topic), ['Введение', 'Алгоритмы', 'Циклы']);
