@@ -16,6 +16,7 @@ import * as excel from './excel.js';
 import { loadState } from './journalState.js';
 import { autoOffset, buildPlan } from './mapping.js';
 import { processLesson, RowConflict } from './filler.js';
+import { Pl3Client, SkudError, skudCells, tokenGuard } from './skud.js';
 import { autoMarks, loadRange, pickSlots, matchPasted, parseMarkInput, planMarks, writeMarks } from './marks.js';
 
 export const PUBLIC_DIR = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'public');
@@ -43,6 +44,8 @@ export function createRouter(opts = {}) {
   const makeJournal = opts.journalFactory || ((s) => new JournalApi(s.http));
   const today = opts.today || (() => todayLocal());
   const sessionOptions = opts.sessionOptions || {};
+  const pl3 = opts.pl3 || new Pl3Client();
+  const guard = opts.tokenGuard || tokenGuard();
   const r = express.Router();
   const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: MAX_EXCEL_BYTES, files: 1 } });
   r.use(express.json({ limit: '5mb' }));
@@ -239,10 +242,32 @@ export function createRouter(opts = {}) {
     res.json({ rows: matchPasted(req.body?.text || '', students) });
   });
 
+  // ------------------------------------------------------------ СКУД (pl3service)
+  r.get('/skud/status', (_req, res) => res.json({ enabled: pl3.enabled }));
+
+  r.get('/skud/groups', wrap(async (req, res) => {
+    const [s, api] = await fresh(req);
+    await guard(s, api);
+    reply(res, { groups: await pl3.groups() }, s);
+  }));
+
+  /** {group, from, to, students:[{id,name}], columns:[{id,day,bell}]} → подсказки по ячейкам. */
+  r.post('/skud/cells', wrap(async (req, res) => {
+    const b = req.body || {};
+    if (!/^[0-9a-f]{24}$/i.test(String(b.group || ''))) throw new BadRequest('Выберите группу СКУД');
+    if (!isIsoDate(b.from) || !isIsoDate(b.to)) throw new BadRequest('Неверный период');
+    const students = (Array.isArray(b.students) ? b.students : []).filter((x) => x?.id).map((x) => ({ id: String(x.id), name: String(x.name || '') }));
+    const columns = (Array.isArray(b.columns) ? b.columns : []).filter((c) => c?.id && isIsoDate(c.day)).map((c) => ({ id: String(c.id), day: c.day, bell: String(c.bell || '') }));
+    const [s, api] = await fresh(req);
+    await guard(s, api);
+    reply(res, skudCells(students, columns, await pl3.attendance(b.group, b.from, b.to)), s);
+  }));
+
   // ------------------------------------------------------------ ошибки
   // eslint-disable-next-line no-unused-vars
   r.use((err, _req, res, _next) => {
     if (err instanceof AuthRequired) return res.status(401).json({ error: err.message || 'Требуется вход', auth: true });
+    if (err instanceof SkudError) return res.status(err.status).json({ error: err.message });
     if (err instanceof BadRequest || err instanceof excel.ExcelError) return res.status(400).json({ error: err.message });
     if (err instanceof multer.MulterError) {
       return res.status(err.code === 'LIMIT_FILE_SIZE' ? 413 : 400)

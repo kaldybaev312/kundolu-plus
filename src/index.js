@@ -12,3 +12,4 @@ export { Status, STATUS_TAG, isWritable } from './models.js';
 export { todayLocal } from './dates.js';
 export * as config from './config.js';
 export { autoMarks, loadRange, roundMark, spreadSlots, pickSlots, writeMarks, planMarks, parseGrid, parseMarkInput, matchPasted, markItem, markText, MarkStatus } from './marks.js';
+export { Pl3Client, lessonPresence, matchStudents, skudCells } from './skud.js';

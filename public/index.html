@@ -134,6 +134,13 @@ footer .st{flex:1;color:var(--muted);font-size:13px;overflow:hidden;text-overflo
 .bmhint{font-size:12px}
 details#lPwd{border-top:1px solid var(--border);padding-top:10px}
 details#lPwd summary{cursor:pointer;color:var(--primary);font-weight:500}
+#mTable td.s-hint{color:#7c3aed;font-weight:500;font-size:12px;box-shadow:inset 0 0 0 1px #c4b5fd;background:#faf5ff}
+#mTable td.s-conf{background-image:linear-gradient(225deg,#ef4444 7px,transparent 7px)}
+.lg.s-hint{background:#faf5ff;border:1px solid #c4b5fd}.lg.s-conf{background:linear-gradient(225deg,#ef4444 5px,#fff 5px);border:1px solid #e5e7eb}
+#skList{max-height:calc(88vh - 240px);min-height:100px;overflow:auto;border:1px solid var(--border);border-radius:8px;margin-top:10px;font-size:13px}
+#skList label{display:flex;gap:8px;align-items:flex-start;padding:6px 9px;border-bottom:1px solid #eef1f5;cursor:pointer}
+#skList .dt{background:#f8fafc;font-weight:600;padding:6px 9px;border-bottom:1px solid #eef1f5}
+#skList small{color:var(--muted)}
 @media (max-width:980px){
   html,body{height:auto}
   .tablewrap{min-height:55vh}
@@ -244,17 +251,29 @@ details#lPwd summary{cursor:pointer;color:var(--primary);font-weight:500}
         </div>
       </section>
 
+      <section class="card hide" id="sBar">
+        <div class="row" style="gap:8px">
+          <b>СКУД</b>
+          <select id="sGroup" title="Группа в pl3service"><option value="">группа…</option></select>
+          <button class="btn" id="sCheck">Сверить</button>
+          <span class="muted" id="sInfo" style="font-size:13px"></span>
+          <span class="grow" style="flex:1"></span>
+          <button class="btn accent" id="sApprove" disabled>Поставить Н по СКУД…</button>
+        </div>
+      </section>
+
       <section class="card tablewrap" id="mWrap" tabindex="0">
         <table id="mTable"><thead id="mHead"></thead><tbody id="mBody"></tbody></table>
         <div class="placeholder" id="mPlaceholder">Выберите предмет слева и нажмите «Загрузить».</div>
       </section>
+
+      <div class="muted legend" style="padding:0 4px;flex-wrap:wrap"><i class="lg p-new"></i>новая <i class="lg p-rep"></i>замена <i class="lg p-skip"></i>не будет записана <i class="lg s-hint"></i>н? — не было по СКУД <i class="lg s-conf"></i>оценка, а по СКУД не было</div>
 
       <section class="card actions">
         <div class="pal" id="mPal">
           <button class="btn qbtn" data-v="5">5</button><button class="btn qbtn" data-v="4">4</button><button class="btn qbtn" data-v="3">3</button>
           <button class="btn qbtn" data-v="2">2</button><button class="btn qbtn" data-v="Н">Н</button><button class="btn qbtn" data-v="" title="Убрать ввод">⌫</button>
         </div>
-        <span class="muted legend"><i class="lg p-new"></i>новая <i class="lg p-rep"></i>замена <i class="lg p-skip"></i>не будет записана</span>
         <span class="grow"></span>
         <button class="btn" id="mUndo">Отменить ввод</button>
         <button class="btn danger" id="mStop" disabled>Стоп</button>
@@ -316,6 +335,17 @@ details#lPwd summary{cursor:pointer;color:var(--primary);font-weight:500}
   <div id="cText" style="white-space:pre-wrap;margin-top:10px"></div>
   <div class="row" style="justify-content:flex-end;margin-top:18px">
     <button class="btn" id="cNo">Отмена</button><button class="btn accent" id="cYes">Да</button></div>
+</div></div>
+
+<!-- SKUD approval -->
+<div class="modal" id="mSkud"><div class="dlg wide">
+  <h3>Н по данным СКУД</h3>
+  <div class="muted">Отметьте, где поставить «Н». Ячейки с оценками не трогаются. После одобрения Н появятся в таблице — проверьте и нажмите «Записать».</div>
+  <div class="row" style="margin-top:10px;gap:8px"><button class="btn sm" id="skAll">Выбрать все</button><button class="btn sm" id="skNone">Снять все</button>
+    <label class="row" style="gap:4px;font-size:13px"><input type="checkbox" id="skExc" checked> с уважительной причиной тоже</label></div>
+  <div class="pl" id="skList"></div>
+  <div class="row" style="justify-content:flex-end;margin-top:14px">
+    <button class="btn" id="skCancel">Отмена</button><button class="btn accent" id="skOk">Одобрить</button></div>
 </div></div>
 
 <div class="toast" id="toast"></div>
@@ -722,6 +752,7 @@ function presetRange(v){
 }
 $('mPreset').onchange=()=>{if($('mPreset').value){presetRange($('mPreset').value);LS.set('kd_mpreset',$('mPreset').value);$('mPreset').value='';marksLoad()}};
 function marksSubject(){
+  M.skud=null;skInfo();
   M.grid=null;M.pending.clear();M.targets={};M.result.clear();M.sel=M.act=null;
   const s=S.subject;$('mSubj').textContent=s?`${s.grade} · ${s.title}`:'Предмет не выбран';
   if(!$('mFrom').value)presetRange(LS.get('kd_mpreset','month'));
@@ -741,7 +772,7 @@ async function marksLoad(){
     if(S.subject!==subj)return;
     M.grid=g;M.cols=g.columns;M.pending.clear();M.result.clear();M.targets={};
     M.act={r:0,c:Math.max(0,M.cols.findLastIndex(c=>c.day<=TODAY()))};M.sel={r0:M.act.r,c0:M.act.c,r1:M.act.r,c1:M.act.c};
-    renderMarks();
+    M.skud=null;renderMarks();skAuto();
     status(`Учеников: ${g.students.length}, уроков: ${g.columns.length} (запросов к сайту: ${g.requests}). Выделяйте ячейки и вводите 1–5 / Н, Ctrl+V — вставка из Excel.`);
     $('mWrap').focus();
   },marksLoad);
@@ -772,6 +803,12 @@ function paintCell(td){
     if(p!==undefined&&kind){const ex=cur(r,c);txt=(kind==='p-new'?'':ex.map(mText).join(' ')+'→')+p;cls+=' '+kind;if(kind==='p-skip')td.title=ex.length>1?'Несколько оценок — не трогаем':'Включите «Заменять существующие», чтобы записать'}
     else{const ex=cur(r,c);txt=ex.map(mText).join(' ');cls+=' '+mClass(ex.length===1?mText(ex[0]):'')}
     if(res){cls+=res[0]?' r-ok':' r-err';td.title=res[1]||''}else if(!kind||kind!=='p-skip')td.title='';
+    const sk=skAt(r,c);
+    if(sk&&sk.state!=='present'&&!res){
+      const ex=cur(r,c),hasMark=(p!==undefined&&p!=='Н')||ex.some(v=>!v.absent);
+      if(p===undefined&&!ex.length){txt='н?';cls+=' s-hint';td.title='СКУД: '+sk.note}
+      else if(hasMark){cls+=' s-conf';td.title='Стоит оценка, но СКУД: '+sk.note}
+    }
   }
   const s=M.sel;if(s&&r>=Math.min(s.r0,s.r1)&&r<=Math.max(s.r0,s.r1)&&c>=Math.min(s.c0,s.c1)&&c<=Math.max(s.c0,s.c1))cls+=' sel';
   if(M.act&&M.act.r===r&&M.act.c===c)cls+=' act';
@@ -877,6 +914,7 @@ $('aRun').onclick=async()=>{
     M.cols.forEach((col,c)=>{if(isFuture(c))return;const ex=cur(r,c),p=M.pending.get(key(r,c)),kind=cellKind(r,c);
       if(p!==undefined&&(kind==='p-new'||kind==='p-rep')){if(p!=='Н')existing.push(+p);return}
       if(ex.length){ex.forEach(v=>{if(!v.absent&&v.mark)existing.push(v.mark)});return}
+      const sk=skAt(r,c);if(sk&&sk.state!=='present')return;   // по СКУД не было — оценку не ставим
       empty.push(c)});
     const take=$('aCount').value==='all'?empty.length:Math.min(empty.length,+$('aCount').value);
     slotsOf[st.id]={r,empty};
@@ -905,7 +943,7 @@ function marksTodo(){
     if(!byCol.has(c))byCol.set(c,[]);byCol.get(c).push({r,studentId:M.grid.students[r].id,value:v,kind})}
   return [...byCol.entries()].sort((a,b)=>a[0]-b[0]);
 }
-function updateMarksBtn(){if(!M.grid){$('mApply').textContent='Записать';return}const n=marksTodo().reduce((a,[,l])=>a+l.length,0);$('mApply').textContent=n?`Записать (${n})`:'Записать'}
+function updateMarksBtn(){if(M.skud)skInfo($('sInfo').textContent,$('sInfo').title);if(!M.grid){$('mApply').textContent='Записать';return}const n=marksTodo().reduce((a,[,l])=>a+l.length,0);$('mApply').textContent=n?`Записать (${n})`:'Записать'}
 $('mStop').onclick=()=>{S.cancel=true;status('Останавливаю после текущего урока…')};
 $('mApply').onclick=async()=>{
   if(!M.grid)return toast('Сначала загрузите оценки');
@@ -939,6 +977,82 @@ $('mApply').onclick=async()=>{
   $('mStop').disabled=true;
 };
 
+
+
+// ------------------------------------------------------------ СКУД (pl3service): подсказки «Н», только с одобрения
+const SK={enabled:false,groups:null};
+function skAt(r,c){if(!M.skud||isTargetCol(c)||!M.cols[c])return null;const st=M.grid.students[r];return M.skud.cells[st.id]?.[M.cols[c].id]||null}
+function skInfo(text,title){$('sInfo').textContent=text||'';$('sInfo').title=title||'';$('sApprove').disabled=!skItems().length;
+  $('sApprove').textContent=skItems().length?`Поставить Н по СКУД (${skItems().length})…`:'Поставить Н по СКУД…'}
+function skItems(){
+  if(!M.skud||!M.grid)return[];const out=[];
+  M.cols.forEach((col,c)=>{if(isFuture(c))return;M.grid.students.forEach((st,r)=>{const sk=skAt(r,c);
+    if(sk&&sk.state!=='present'&&!cur(r,c).length&&M.pending.get(key(r,c))===undefined)out.push({r,c,st,col,sk})})});
+  return out;
+}
+function skGuess(grade,groups){
+  const tok=x=>{const l=(String(x).toLowerCase().match(/[a-zа-яөүң]+/)||[''])[0],n=(String(x).match(/\d+/)||[''])[0];return{l,n}};
+  const a=tok(grade);let best=null,bs=0;
+  for(const g of groups){const b=tok(g.name);let k=0;while(k<a.l.length&&k<b.l.length&&a.l[k]===b.l[k])k++;
+    const sc=(k>=2?k:0)+(a.n&&a.n===b.n?5:0);if(sc>bs){bs=sc;best=g}}
+  return bs>=6?best:null;
+}
+async function skInit(){
+  try{SK.enabled=(await api('/api/skud/status')).enabled}catch{SK.enabled=false}
+  $('sBar').classList.toggle('hide',!SK.enabled);
+}
+async function skLoadGroups(){
+  if(SK.groups)return SK.groups;
+  const r=await api('/api/skud/groups');SK.groups=r.groups||[];
+  $('sGroup').innerHTML='<option value="">группа…</option>'+SK.groups.map(g=>`<option value="${g.id}">${esc(g.name)}</option>`).join('');
+  return SK.groups;
+}
+function skPickGroup(){
+  if(!S.subject||!SK.groups)return'';
+  const map=LS.get('kd_skudmap',{});let id=map[S.subject.grade];
+  if(!id||!SK.groups.some(g=>g.id===id)){const g=skGuess(S.subject.grade,SK.groups);id=g?g.id:''}
+  $('sGroup').value=id;return id;
+}
+$('sGroup').onchange=()=>{if(!S.subject)return;const map=LS.get('kd_skudmap',{});map[S.subject.grade]=$('sGroup').value;LS.set('kd_skudmap',map);if($('sGroup').value)skCheck()};
+async function skAuto(){if(!SK.enabled||!M.grid)return;try{await skLoadGroups();if(skPickGroup())skCheck(true);else skInfo('выберите группу СКУД — один раз для этой группы')}catch(e){skInfo('СКУД: '+e.message)}}
+async function skCheck(quiet){
+  if(!M.grid)return toast('Сначала загрузите оценки');
+  if(!$('sGroup').value)return toast('Выберите группу в СКУД');
+  const grid=M.grid;skInfo('сверяю… (pl3service может просыпаться до минуты)');
+  try{
+    const r=await api('/api/skud/cells',{method:'POST',json:{group:$('sGroup').value,from:$('mFrom').value,to:$('mTo').value,
+      students:grid.students.map(s=>({id:s.id,name:s.name})),columns:M.cols.map(c=>({id:c.id,day:c.day,bell:c.bell}))}});
+    if(M.grid!==grid)return;
+    M.skud=r;paintAll();
+    const matched=Object.keys(r.cells).length,n=skItems().length;
+    let conf=0;M.grid.students.forEach((st,ri)=>M.cols.forEach((_,c)=>{const sk=skAt(ri,c);if(sk&&sk.state!=='present'&&cur(ri,c).some(v=>!v.absent))conf++}));
+    skInfo(`сверено ${matched} из ${grid.students.length} учеников · без отметки: ${n}`+(conf?` · оценок при отсутствии: ${conf}`:'')+(r.unmatched.length?` · не найдены: ${r.unmatched.length}`:''),
+      r.unmatched.length?'Нет в СКУД: '+r.unmatched.join(', '):'');
+    if(!quiet&&!n)toast('По СКУД все отсутствия уже отмечены');
+  }catch(e){skInfo('СКУД: '+e.message)}
+}
+$('sCheck').onclick=async()=>{if(!SK.groups)try{await skLoadGroups();skPickGroup()}catch(e){return toast(e.message)}skCheck()};
+function skRender(){
+  const items=skItems(),exc=$('skExc').checked;let html='',last='';
+  items.sort((a,b)=>a.c-b.c||a.r-b.r).forEach((it,i)=>{
+    if(it.col.id!==last){last=it.col.id;html+=`<div class="dt">${fmtDay(it.col.day)}${it.col.n?', '+it.col.n+' пара':''}${it.col.bell?' · '+esc(it.col.bell):''}</div>`}
+    html+=`<label><input type="checkbox" data-i="${i}" ${!it.sk.excused||exc?'checked':''}><span>${esc(it.st.name)}<br><small>${esc(it.sk.note)}</small></span></label>`;
+  });
+  $('skList').innerHTML=html||'<div style="padding:10px">Нечего ставить</div>';$('skList')._items=items;skCount();
+}
+function skCount(){const n=$('skList').querySelectorAll('input:checked').length;$('skOk').textContent=n?`Одобрить (${n})`:'Одобрить';$('skOk').disabled=!n}
+$('skList').addEventListener('change',skCount);
+$('sApprove').onclick=()=>{skRender();$('mSkud').classList.add('on')};
+$('skExc').onchange=skRender;
+$('skAll').onclick=()=>{$('skList').querySelectorAll('input').forEach(x=>x.checked=true);skCount()};
+$('skNone').onclick=()=>{$('skList').querySelectorAll('input').forEach(x=>x.checked=false);skCount()};
+$('skCancel').onclick=()=>$('mSkud').classList.remove('on');
+$('skOk').onclick=()=>{
+  const items=$('skList')._items||[];let n=0;
+  $('skList').querySelectorAll('input:checked').forEach(x=>{const it=items[+x.dataset.i];if(it&&setValue(it.r,it.c,'Н'))n++});
+  $('mSkud').classList.remove('on');paintAll();skInfo($('sInfo').textContent,$('sInfo').title);
+  toast(`Одобрено ${n} «Н» — они в таблице. Проверьте и нажмите «Записать».`,6000);
+};
 
 // ------------------------------------------------------------ быстрый вход: закладка на сайте Kundoluk
 const KD_ORIGIN='https://kundoluk.edu.gov.kg';
@@ -1001,6 +1115,7 @@ window.addEventListener('beforeunload',e=>{if(S.busy){e.preventDefault();e.retur
 renderTiles();updateSession();
 if(LS.get('kd_tab','topics')==='marks')setTab('marks');
 (async()=>{
+  skInit();
   if(fromHash){
     if(await handOff(fromHash)){
       document.body.innerHTML='<div style="margin:18vh auto;max-width:420px;text-align:center;font:16px system-ui;color:#134e4a">'

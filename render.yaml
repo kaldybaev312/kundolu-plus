@@ -10,3 +10,7 @@ services:
     envVars:
       - key: NODE_VERSION
         value: "22"
+      - key: PL3_URL
+        value: https://pl3service.onrender.com
+      - key: PL3_KEY
+        sync: false
