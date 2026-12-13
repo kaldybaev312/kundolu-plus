@@ -1,0 +1,928 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Э-Күндөлүк — темы и ДЗ из Excel</title>
+<style>
+:root{
+  --bg:#f3f5f9;--card:#fff;--border:#dde3ec;--text:#1f2937;--muted:#6b7280;
+  --primary:#0f766e;--primary-h:#115e59;--header:#134e4a;--danger:#b91c1c;--sel:#e6f4f1;
+  --fill:#1d4ed8;--fill-bg:#eff6ff;--replace:#b45309;--replace-bg:#fffbeb;--match:#15803d;--match-bg:#f0fdf4;
+  --done:#047857;--done-bg:#d1fae5;--closed:#9ca3af;--closed-bg:#f9fafb;--problem:#b91c1c;--problem-bg:#fef2f2;
+  --neutral:#4b5563;--neutral-bg:#fff;--r:10px;
+}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%}
+body{font:14px/1.4 "Segoe UI",system-ui,-apple-system,Roboto,Arial,sans-serif;background:var(--bg);color:var(--text);display:flex;flex-direction:column}
+button,input,select,textarea{font:inherit;color:inherit}
+header{background:var(--header);color:#fff;display:flex;align-items:center;gap:14px;padding:10px 18px;flex-wrap:wrap}
+header h1{font-size:18px;margin:0;font-weight:600}
+header .sub{opacity:.75}
+header .grow{flex:1}
+header .sess{opacity:.85;font-size:13px}
+.btn{border:1px solid var(--border);background:#fff;border-radius:8px;padding:7px 12px;cursor:pointer;white-space:nowrap}
+.btn:hover:not(:disabled){border-color:var(--primary);color:var(--primary)}
+.btn:disabled{opacity:.5;cursor:default}
+.btn.accent{background:var(--primary);border-color:var(--primary);color:#fff}
+.btn.accent:hover:not(:disabled){background:var(--primary-h);color:#fff}
+.btn.danger{background:#fff;border-color:#fca5a5;color:var(--danger)}
+.btn.hdr{background:transparent;border-color:rgba(255,255,255,.4);color:#fff}
+.btn.hdr:hover{border-color:#fff;color:#fff}
+.btn.sm{padding:4px 8px;font-size:13px}
+.layout{flex:1;display:flex;gap:14px;padding:14px;min-height:0}
+.card{background:var(--card);border:1px solid var(--border);border-radius:var(--r);padding:14px}
+.card h2{font-size:15px;margin:0 0 10px;font-weight:600}
+aside{width:330px;flex:none;display:flex;flex-direction:column;min-height:0}
+aside .list{flex:1;overflow:auto;margin:8px -6px 8px;min-height:120px}
+.grp{font-weight:600;color:var(--primary);padding:8px 8px 4px;font-size:13px}
+.subj{padding:7px 10px;border-radius:7px;cursor:pointer;margin:1px 2px}
+.subj:hover{background:#f1f5f9}
+.subj.on{background:var(--primary);color:#fff}
+.subj .cnt{float:right;font-size:12px;opacity:.6}
+input[type=text],input[type=password],input[type=number],select,textarea{border:1px solid var(--border);border-radius:7px;padding:7px 9px;background:#fff;outline:none}
+input:focus,select:focus,textarea:focus{border-color:var(--primary);box-shadow:0 0 0 3px rgba(15,118,110,.12)}
+main{flex:1;min-width:0;display:flex;flex-direction:column;gap:12px;min-height:0}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.muted{color:var(--muted)}
+.fields{display:flex;gap:12px;flex-wrap:wrap;align-items:flex-end;margin-top:10px}
+.fields label{display:flex;flex-direction:column;gap:3px;font-size:12px;color:var(--muted)}
+.fields input.col{width:60px;text-transform:uppercase}
+.fields input.num{width:80px}
+.fname{font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:420px}
+.subjtitle{margin-left:auto;color:var(--muted);font-size:13px}
+.tiles{display:grid;grid-template-columns:repeat(6,1fr);gap:8px}
+.tile{background:var(--card);border:1px solid var(--border);border-radius:var(--r);padding:8px 14px;cursor:pointer;user-select:none}
+.tile.on{outline:2px solid var(--primary)}
+.tile b{display:block;font-size:22px;font-weight:600}
+.tile span{font-size:12px;color:var(--muted)}
+.tablewrap{flex:1;overflow:auto;padding:0;min-height:200px;position:relative}
+table{border-collapse:collapse;width:100%;min-width:900px}
+th{position:sticky;top:0;background:#f8fafc;text-align:left;font-weight:600;font-size:13px;padding:8px;border-bottom:1px solid var(--border);z-index:1}
+td{padding:7px 8px;border-bottom:1px solid #eef1f5;vertical-align:top;font-size:13px}
+tr.it{cursor:pointer}
+tr.it:hover td{filter:brightness(.98)}
+tr.it.sel td{box-shadow:inset 0 0 0 9999px rgba(15,118,110,.07)}
+td.c{width:30px}
+td.d{white-space:nowrap}
+.clip{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.pill{display:inline-block;padding:2px 9px;border-radius:999px;font-size:12px;font-weight:500;white-space:nowrap}
+.t-fill{color:var(--fill)}.t-fill .pill{background:var(--fill-bg);color:var(--fill);border:1px solid #bfdbfe}
+.t-replace .pill{background:var(--replace-bg);color:var(--replace);border:1px solid #fde68a}
+.t-match .pill{background:var(--match-bg);color:var(--match);border:1px solid #bbf7d0}
+.t-done .pill{background:var(--done-bg);color:var(--done);border:1px solid #6ee7b7}
+.t-closed{color:#9ca3af}.t-closed .pill{background:#f3f4f6;color:#6b7280;border:1px solid #e5e7eb}
+.t-problem .pill{background:var(--problem-bg);color:var(--problem);border:1px solid #fecaca}
+.t-neutral .pill{background:#f3f4f6;color:var(--neutral)}
+.edited{color:var(--replace);font-size:11px}
+.placeholder{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:var(--muted);padding:20px;text-align:center}
+.actions{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.actions .grow{flex:1}
+footer{display:flex;align-items:center;gap:12px;padding:0 14px 10px}
+footer .st{flex:1;color:var(--muted);font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.bar{width:260px;height:8px;background:#e5e7eb;border-radius:99px;overflow:hidden}
+.bar i{display:block;height:100%;width:0;background:var(--primary);transition:width .2s}
+.modal{position:fixed;inset:0;background:rgba(15,23,42,.45);display:none;align-items:center;justify-content:center;z-index:50;padding:16px}
+.modal.on{display:flex}
+.dlg{background:#fff;border-radius:14px;padding:22px;width:100%;max-width:440px;max-height:92vh;overflow:auto;box-shadow:0 20px 50px rgba(0,0,0,.25)}
+.dlg.wide{max-width:680px}
+.dlg h3{margin:0 0 4px;font-size:18px}
+.dlg .f{display:flex;flex-direction:column;gap:4px;margin-top:12px}
+.dlg .f input,.dlg .f textarea{width:100%}
+.err{color:var(--danger);min-height:18px;margin-top:10px;font-size:13px;white-space:pre-wrap}
+.cap{display:flex;gap:8px;align-items:center}
+.cap img{height:44px;border:1px solid var(--border);border-radius:6px;background:#fafafa;min-width:120px}
+.link{color:var(--primary);cursor:pointer;text-decoration:underline;font-size:13px}
+.toast{position:fixed;right:16px;bottom:16px;background:#111827;color:#fff;padding:10px 14px;border-radius:10px;max-width:420px;z-index:60;display:none;white-space:pre-wrap}
+.hide{display:none!important}
+.menu-btn{display:none}
+.tabs{display:flex;gap:6px}
+.tabs button{border:1px solid var(--border);background:#fff;border-radius:999px;padding:7px 16px;cursor:pointer;font-weight:500}
+.tabs button.on{background:var(--primary);border-color:var(--primary);color:#fff}
+.tabpane{display:flex;flex-direction:column;gap:12px;flex:1;min-height:0}
+#mWrap{outline:none;user-select:none}
+#mTable{min-width:0;width:auto;border-collapse:separate;border-spacing:0}
+#mTable th,#mTable td{border-right:1px solid #eef1f5}
+#mTable th.nm,#mTable td.nm{position:sticky;left:0;background:#fff;z-index:2;min-width:230px;max-width:260px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#mTable th.nm{z-index:3;background:#f8fafc}
+#mTable th.cl{text-align:center;font-size:12px;min-width:44px;padding:6px 2px;line-height:1.15}
+#mTable th.cl small{color:var(--muted);font-weight:400}
+#mTable td.cl{text-align:center;padding:0;height:34px;min-width:44px;cursor:cell;font-weight:600;font-size:14px}
+#mTable td.cl.fut,#mTable th.cl.fut{background:#f9fafb;color:#c4c9d1}
+#mTable td.cl.sel{box-shadow:inset 0 0 0 9999px rgba(15,118,110,.13)}
+#mTable td.cl.act{outline:2px solid var(--primary);outline-offset:-2px}
+#mTable td.avg{text-align:center;font-weight:600;min-width:58px;background:#f8fafc}
+#mTable td.tg,#mTable th.tg{background:#f5f3ff}
+#mTable td.p-new{background:#dbeafe;color:#1d4ed8}
+#mTable td.p-rep{background:#fef3c7;color:#b45309}
+#mTable td.p-skip{background:#f3f4f6;color:#9ca3af;text-decoration:line-through}
+#mTable td.p-rep,#mTable td.p-skip{font-size:12px}
+#mTable td.r-ok{background:#d1fae5}
+#mTable td.r-err{background:#fee2e2;color:#b91c1c}
+.m5{color:#047857}.m4{color:#1d4ed8}.m3{color:#b45309}.m2,.m1{color:#b91c1c}.ab{color:#6b7280}
+.pal{display:flex;gap:4px}
+.qbtn{min-width:38px;font-weight:600}
+.legend{font-size:12px;display:flex;gap:6px;align-items:center}
+.lg{display:inline-block;width:12px;height:12px;border-radius:3px;margin-left:6px}
+.lg.p-new{background:#dbeafe}.lg.p-rep{background:#fef3c7}.lg.p-skip{background:#f3f4f6;border:1px solid #d1d5db}
+@media (max-width:980px){
+  html,body{height:auto}
+  .tablewrap{min-height:55vh}
+  .layout{flex-direction:column}
+  aside{width:auto;max-height:45vh}
+  aside.collapsed .list,aside.collapsed .tools{display:none}
+  .menu-btn{display:inline-block}
+  .tiles{grid-template-columns:repeat(3,1fr)}
+  .bar{width:120px}
+  header .sub{display:none}
+}
+</style>
+</head>
+<body>
+<header>
+  <h1>Э-Күндөлүк</h1><span class="sub">темы и домашние задания из Excel · веб</span>
+  <span class="grow"></span>
+  <span class="sess" id="sess">Вход не выполнен</span>
+  <button class="btn hdr" id="bAccount">Войти</button>
+</header>
+
+<div class="layout">
+  <aside class="card" id="side">
+    <div class="row"><h2 style="margin:0">Предметы</h2><span class="grow" style="flex:1"></span>
+      <button class="btn sm menu-btn" id="bToggleSide">Свернуть</button></div>
+    <div class="tools" style="margin-top:8px"><input type="text" id="search" placeholder="Поиск группы или предмета" style="width:100%"></div>
+    <div class="list" id="subjects"><div class="muted" style="padding:8px">Войдите, чтобы загрузить расписание.</div></div>
+    <div class="tools"><button class="btn" id="bSchedule" style="width:100%">⟳ Обновить расписание</button></div>
+  </aside>
+
+  <main>
+    <nav class="tabs"><button data-tab="topics" class="on">📘 Темы и ДЗ</button><button data-tab="marks">✅ Оценки</button></nav>
+    <div class="tabpane" id="tabTopics">
+    <section class="card">
+      <div class="row">
+        <h2 style="margin:0">Тематический план (Excel)</h2>
+        <span class="subjtitle" id="subjTitle">Предмет не выбран</span>
+      </div>
+      <div class="row" style="margin-top:10px">
+        <label class="btn" for="file">📂 Выбрать файл…</label>
+        <input type="file" id="file" accept=".xlsx,.xlsm" class="hide">
+        <span class="fname muted" id="fname">Файл не выбран</span>
+      </div>
+      <div class="fields">
+        <label>Лист<select id="sheet" style="min-width:160px"></select></label>
+        <label>Столбец темы<input type="text" class="col" id="topicCol" value="B" maxlength="3"></label>
+        <label>Столбец ДЗ<input type="text" class="col" id="taskCol" value="C" maxlength="3"></label>
+        <label>Первая строка<input type="number" class="num" id="startRow" value="2" min="1"></label>
+        <button class="btn" id="bDetect">Определить столбцы</button>
+        <button class="btn" id="bReload">Перечитать</button>
+      </div>
+      <div class="fields">
+        <label style="flex:1;min-width:260px">Первая строка Excel — это урок
+          <select id="first" style="width:100%"></select></label>
+        <label style="flex-direction:row;align-items:center;gap:6px;color:var(--text);font-size:13px;padding-bottom:8px">
+          <input type="checkbox" id="keepBlank" checked> Пустая строка Excel = урок без темы</label>
+      </div>
+    </section>
+
+    <section class="tiles" id="tiles"></section>
+
+    <section class="card tablewrap">
+      <table>
+        <thead><tr>
+          <th class="c"><input type="checkbox" id="checkAll" title="Выбрать все видимые"></th>
+          <th>Дата</th><th>Пара</th><th>Строка</th><th style="width:24%">Тема из Excel</th>
+          <th style="width:18%">ДЗ из Excel</th><th style="width:22%">Сейчас на сайте</th><th>Статус</th><th></th>
+        </tr></thead>
+        <tbody id="tbody"></tbody>
+      </table>
+      <div class="placeholder" id="placeholder">Выберите предмет слева и файл Excel — таблица появится здесь.</div>
+    </section>
+
+    <section class="card actions">
+      <label class="row" style="gap:6px"><input type="checkbox" id="replace" checked> Заменять отличающиеся темы и ДЗ</label>
+      <span class="grow"></span>
+      <button class="btn" id="bSelect">Выбрать доступные</button>
+      <button class="btn danger" id="bStop" disabled>Стоп</button>
+      <button class="btn accent" id="bApply">Заполнить выбранные</button>
+    </section>
+    </div>
+
+    <div class="tabpane hide" id="tabMarks">
+      <section class="card">
+        <div class="row">
+          <h2 style="margin:0">Оценки</h2>
+          <span class="subjtitle" id="mSubj">Предмет не выбран</span>
+        </div>
+        <div class="fields">
+          <label>С<input type="date" id="mFrom"></label>
+          <label>По<input type="date" id="mTo"></label>
+          <label>&nbsp;<select id="mPreset"><option value="">Период…</option><option value="2w">2 недели</option><option value="month">Этот месяц</option><option value="3m">3 месяца</option><option value="year">Весь учебный год</option></select></label>
+          <button class="btn" id="mLoad">⟳ Загрузить</button>
+          <span style="flex:1"></span>
+          <label style="flex-direction:row;align-items:center;gap:6px;color:var(--text);font-size:13px;padding-bottom:8px">
+            <input type="checkbox" id="mReplace"> Заменять существующие</label>
+        </div>
+      </section>
+
+      <section class="card" id="mAutoBar">
+        <div class="row" style="gap:8px">
+          <b>Авто по итоговой</b>
+          <span class="muted" style="font-size:13px">впишите итог в столбец «Итог» (можно вставить столбцом), затем:</span>
+          <label class="row" style="gap:4px;font-size:13px">ставить<select id="aCount"><option value="all">во все пустые</option><option value="1">1</option><option value="2">2</option><option value="3" selected>3</option><option value="4">4</option><option value="5">5</option><option value="8">8</option></select>шт.</label>
+          <label class="row" style="gap:4px;font-size:13px">мин.<select id="aMin"><option>2</option><option selected>3</option><option>4</option></select></label>
+          <button class="btn accent" id="aRun">Подобрать оценки</button>
+          <button class="btn" id="aAllTarget">Итог = текущая средняя</button>
+        </div>
+      </section>
+
+      <section class="card tablewrap" id="mWrap" tabindex="0">
+        <table id="mTable"><thead id="mHead"></thead><tbody id="mBody"></tbody></table>
+        <div class="placeholder" id="mPlaceholder">Выберите предмет слева и нажмите «Загрузить».</div>
+      </section>
+
+      <section class="card actions">
+        <div class="pal" id="mPal">
+          <button class="btn qbtn" data-v="5">5</button><button class="btn qbtn" data-v="4">4</button><button class="btn qbtn" data-v="3">3</button>
+          <button class="btn qbtn" data-v="2">2</button><button class="btn qbtn" data-v="Н">Н</button><button class="btn qbtn" data-v="" title="Убрать ввод">⌫</button>
+        </div>
+        <span class="muted legend"><i class="lg p-new"></i>новая <i class="lg p-rep"></i>замена <i class="lg p-skip"></i>не будет записана</span>
+        <span class="grow"></span>
+        <button class="btn" id="mUndo">Отменить ввод</button>
+        <button class="btn danger" id="mStop" disabled>Стоп</button>
+        <button class="btn accent" id="mApply">Записать</button>
+      </section>
+    </div>
+  </main>
+</div>
+
+<footer><span class="st" id="status">Готово</span><div class="bar"><i id="bar"></i></div></footer>
+
+<!-- login -->
+<div class="modal" id="mLogin"><div class="dlg">
+  <h3>Вход в электронный журнал</h3>
+  <div class="muted">Те же логин и пароль, что на kundoluk.edu.gov.kg. Пароль нигде не сохраняется.</div>
+  <div class="f"><span>Логин</span><input type="text" id="lUser" autocomplete="username"></div>
+  <div class="f"><span>Пароль</span><input type="password" id="lPass" autocomplete="current-password"></div>
+  <div class="f" id="lCapRow"><span>Код с картинки</span>
+    <div class="cap"><img id="lCapImg" alt="капча"><button class="btn sm" id="lCapNew" title="Новая картинка">↻</button>
+      <input type="text" id="lCap" style="flex:1" autocomplete="off"></div></div>
+  <div class="f hide" id="lCodeRow"><span>Код подтверждения (2FA)</span><input type="text" id="lCode" autocomplete="one-time-code"></div>
+  <div class="err" id="lErr"></div>
+  <button class="btn accent" id="lOk" style="width:100%;margin-top:8px">Войти</button>
+  <div style="text-align:center;margin-top:12px"><span class="link" id="lTokenLink">Вставить токен вручную</span></div>
+  <div class="f hide" id="lTokenRow"><span>Bearer-токен (только если вход не работает)</span>
+    <textarea id="lToken" rows="3"></textarea><button class="btn" id="lTokenOk" style="margin-top:6px">Использовать токен</button></div>
+</div></div>
+
+<!-- edit -->
+<div class="modal" id="mEdit"><div class="dlg wide">
+  <h3 id="eTitle">Строка</h3>
+  <div class="muted">Изменение действует только здесь и не меняет файл Excel.</div>
+  <div class="f"><span>Тема урока</span><textarea id="eTopic" rows="3"></textarea>
+    <span class="muted" id="eTopicSite"></span></div>
+  <div class="f"><span>Домашнее задание</span><textarea id="eTask" rows="3"></textarea>
+    <span class="muted" id="eTaskSite"></span></div>
+  <div class="row" style="justify-content:flex-end;margin-top:16px">
+    <button class="btn" id="eReset">Вернуть как в Excel</button><span style="flex:1"></span>
+    <button class="btn" id="eCancel">Отмена</button><button class="btn accent" id="eOk">Сохранить</button></div>
+</div></div>
+
+<!-- confirm -->
+<div class="modal" id="mConfirm"><div class="dlg">
+  <h3 id="cTitle">Подтверждение</h3>
+  <div id="cText" style="white-space:pre-wrap;margin-top:10px"></div>
+  <div class="row" style="justify-content:flex-end;margin-top:18px">
+    <button class="btn" id="cNo">Отмена</button><button class="btn accent" id="cYes">Да</button></div>
+</div></div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+'use strict';
+const $ = id => document.getElementById(id);
+const TILES = [['all','Уроков в плане','--text'],['fill','Заполнить','--fill'],['replace','Заменить','--replace'],
+  ['match','Совпадает / готово','--match'],['closed','Закрыто / пусто','--closed'],['problem','Требуют внимания','--problem']];
+const LS = {get(k,d){try{const v=localStorage.getItem(k);return v==null?d:JSON.parse(v)}catch{return d}},
+            set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){toast('Хранилище браузера переполнено: '+e.message)}}};
+
+const S = {
+  token: sessionStorage.getItem('kd_token') || '', expires: sessionStorage.getItem('kd_exp') || '',
+  subjects: [], subject: null, file: null, rows: [], overrides: {}, state: null, items: [],
+  first: null, auto: null, selected: new Set(), filter: 'all', busy: false, cancel: false, lastClick: null,
+};
+
+// ------------------------------------------------------------ helpers
+function toast(text, ms=4500){const t=$('toast');t.textContent=text;t.style.display='block';clearTimeout(t._h);t._h=setTimeout(()=>t.style.display='none',ms)}
+function status(text){$('status').textContent=text}
+function progress(done,total){$('bar').style.width=total?Math.round(100*done/total)+'%':'0'}
+function esc(s){return String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]))}
+function fmtDay(iso){const [y,m,d]=iso.split('-');return `${d}.${m}.${y}`}
+function setToken(t,exp){
+  if(t){S.token=t;sessionStorage.setItem('kd_token',t)}
+  if(exp!==undefined){S.expires=exp||'';sessionStorage.setItem('kd_exp',S.expires)}
+  if(!t&&exp===null){S.token='';S.expires='';sessionStorage.removeItem('kd_token');sessionStorage.removeItem('kd_exp')}
+  updateSession();
+}
+function tokenExp(t){try{const p=JSON.parse(atob(t.split('.')[1].replace(/-/g,'+').replace(/_/g,'/')));return p.exp?new Date(p.exp*1000):null}catch{return null}}
+function loggedIn(){const e=tokenExp(S.token);return !!S.token&&(!e||e>new Date())}
+function updateSession(){
+  const e=loggedIn()?tokenExp(S.token):null;
+  $('sess').textContent=e?`Вход выполнен · сессия до ${e.toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit'})} (продлевается сама)`:'Вход не выполнен';
+  $('bAccount').textContent=loggedIn()?'Выйти':'Войти';
+}
+class AuthError extends Error{}
+async function api(path,{method='GET',json,form}={}){
+  const headers={};
+  if(S.token)headers.Authorization='Bearer '+S.token;
+  let body;
+  if(json!==undefined){headers['Content-Type']='application/json';body=JSON.stringify(json)}
+  if(form)body=form;
+  let r;
+  try{r=await fetch('.'+path,{method,headers,body})}catch(e){throw new Error('Нет связи с сервером')}
+  let data={};try{data=await r.json()}catch{}
+  if(data.token&&data.token!==S.token)setToken(data.token,(tokenExp(data.token)||'').toString());
+  if(r.status===401&&data.auth){setToken('',null);throw new AuthError(data.error||'Требуется вход')}
+  if(!r.ok)throw new Error(data.error||`Ошибка сервера (${r.status})`);
+  return data;
+}
+function setBusy(b,text){
+  S.busy=b;S.cancel=false;
+  $('bStop').disabled=!b;$('mStop').disabled=!b;['bApply','bSchedule','bDetect','bReload','mApply','mLoad','aRun'].forEach(id=>$(id).disabled=b);
+  if(text)status(text);if(!b)progress(0,0);
+  updateApplyLabel();
+}
+async function run(text,fn,retry){
+  if(S.busy){status('Подождите окончания текущей операции');return}
+  setBusy(true,text);
+  try{return await fn()}
+  catch(e){
+    if(e instanceof AuthError){status('Требуется вход');showLogin(retry);return}
+    status('Ошибка: '+e.message);await confirmBox('Ошибка',e.message,false);
+  }finally{setBusy(false)}
+}
+function confirmBox(title,text,ask=true){
+  return new Promise(res=>{$('cTitle').textContent=title;$('cText').textContent=text;
+    $('cNo').classList.toggle('hide',!ask);$('cYes').textContent=ask?'Да':'OK';$('mConfirm').classList.add('on');
+    const done=v=>{$('mConfirm').classList.remove('on');$('cYes').onclick=$('cNo').onclick=null;res(v)};
+    $('cYes').onclick=()=>done(true);$('cNo').onclick=()=>done(false);});
+}
+
+// ------------------------------------------------------------ IndexedDB for Excel files
+const DB={_db:null,
+  open(){return this._db||(this._db=new Promise((res,rej)=>{const q=indexedDB.open('kundoluk',1);
+    q.onupgradeneeded=()=>q.result.createObjectStore('files');q.onsuccess=()=>res(q.result);q.onerror=()=>rej(q.error)}))},
+  async put(k,v){const db=await this.open();return new Promise((res,rej)=>{const t=db.transaction('files','readwrite');t.objectStore('files').put(v,k);t.oncomplete=res;t.onerror=()=>rej(t.error)})},
+  async get(k){const db=await this.open();return new Promise((res,rej)=>{const q=db.transaction('files').objectStore('files').get(k);q.onsuccess=()=>res(q.result);q.onerror=()=>rej(q.error)})}};
+
+// ------------------------------------------------------------ login
+let captcha=null,needsCode=false,loginThen=null;
+function showLogin(then){
+  loginThen=then||null;needsCode=false;$('lCodeRow').classList.add('hide');$('lCapRow').classList.remove('hide');
+  $('lUser').value=LS.get('kd_user','');$('lPass').value='';$('lErr').textContent='';$('lCode').value='';
+  $('mLogin').classList.add('on');loadCaptcha();setTimeout(()=>($('lUser').value?$('lPass'):$('lUser')).focus(),50);
+}
+async function loadCaptcha(){
+  $('lCap').value='';$('lCapImg').removeAttribute('src');$('lCapImg').alt='Загрузка…';
+  try{captcha=await api('/api/captcha');$('lCapImg').src='data:image/png;base64,'+captcha.image}
+  catch(e){captcha=null;$('lCapImg').alt='—';$('lErr').textContent=e.message}
+}
+async function doLogin(){
+  const user=$('lUser').value.trim(),pass=$('lPass').value;
+  if(!user||!pass){$('lErr').textContent='Введите логин и пароль';return}
+  if(!needsCode&&!$('lCap').value.trim()){$('lErr').textContent='Введите код с картинки';return}
+  $('lErr').textContent='';$('lOk').disabled=true;
+  try{
+    const r=await api('/api/login',{method:'POST',json:{username:user,password:pass,captchaId:captcha&&captcha.captchaId,
+      captchaText:$('lCap').value,code:needsCode?$('lCode').value:'',cookies:captcha&&captcha.cookies}});
+    if(r.needsCode){needsCode=true;$('lCodeRow').classList.remove('hide');$('lCapRow').classList.add('hide');
+      $('lErr').textContent='Введите код подтверждения и нажмите «Войти» ещё раз';$('lCode').focus();return}
+    loginOk(r,user);
+  }catch(e){$('lErr').textContent=e.message;if(!needsCode)loadCaptcha()}
+  finally{$('lOk').disabled=false}
+}
+function loginOk(r,user){
+  setToken(r.token,r.expires);if(user)LS.set('kd_user',user);$('lPass').value='';
+  $('mLogin').classList.remove('on');const then=loginThen;loginThen=null;(then||loadCatalog)();
+}
+$('lOk').onclick=doLogin;$('lCapNew').onclick=loadCaptcha;
+['lUser','lPass','lCap','lCode'].forEach(id=>$(id).addEventListener('keydown',e=>{if(e.key==='Enter')doLogin()}));
+$('lTokenLink').onclick=()=>$('lTokenRow').classList.toggle('hide');
+$('lTokenOk').onclick=async()=>{try{loginOk(await api('/api/token',{method:'POST',json:{token:$('lToken').value}}))}catch(e){$('lErr').textContent=e.message}};
+$('mLogin').addEventListener('mousedown',e=>{if(e.target===$('mLogin')&&loggedIn())$('mLogin').classList.remove('on')});
+$('bAccount').onclick=async()=>{
+  if(loggedIn()){if(await confirmBox('Выход','Выйти из аккаунта в этом браузере?')){setToken('',null);status('Вы вышли')}}
+  else showLogin();
+};
+
+// ------------------------------------------------------------ schedule / subjects
+async function loadCatalog(){
+  await run('Загрузка расписания…',async()=>{
+    const w=await api('/api/weeks');
+    let cache=LS.get('kd_sched',{});
+    if(cache.yearStart!==w.yearStart)cache={yearStart:w.yearStart,weeks:{}};
+    const todo=w.weeks.filter(m=>!cache.weeks[m]||m>=w.refreshFrom);
+    for(let i=0;i<todo.length;i++){
+      if(S.cancel){LS.set('kd_sched',cache);throw new Error('Загрузка расписания остановлена')}
+      progress(i,todo.length);status(`Расписание недели ${fmtDay(todo[i])} (${i+1} из ${todo.length})`);
+      const r=await api('/api/week?date='+todo[i]);
+      cache.weeks[todo[i]]={fetched:new Date().toISOString(),rows:r.rows};
+    }
+    LS.set('kd_sched',cache);
+    const rows=w.weeks.flatMap(m=>(cache.weeks[m]||{rows:[]}).rows);
+    const c=await api('/api/catalog',{method:'POST',json:{rows}});
+    S.subjects=c.subjects;renderSubjects();
+    const n=S.subjects.reduce((a,s)=>a+s.lessons.length,0);
+    status(`Предметов: ${S.subjects.length}, уроков с точным ID: ${n}`);
+    const last=S.subject?S.subject.key:LS.get('kd_last','');
+    S.subject=null;
+    const found=S.subjects.find(s=>s.key===last);
+    if(found)setTimeout(()=>selectSubject(found),0);else if(S.subjects.length)status('Выберите предмет слева');
+  },loadCatalog);
+}
+function renderSubjects(){
+  const q=$('search').value.trim().toLowerCase(),box=$('subjects');box.innerHTML='';
+  let grade=null,shown=0;
+  for(const s of S.subjects){
+    if(q&&!(s.grade+' '+s.title).toLowerCase().includes(q))continue;
+    if(s.grade!==grade){grade=s.grade;const g=document.createElement('div');g.className='grp';g.textContent=grade;box.appendChild(g)}
+    const d=document.createElement('div');d.className='subj'+(S.subject&&S.subject.key===s.key?' on':'');
+    d.innerHTML=`${esc(s.title)}<span class="cnt">${s.lessons.length}</span>`;d.onclick=()=>selectSubject(s);box.appendChild(d);shown++;
+  }
+  if(!shown)box.innerHTML=`<div class="muted" style="padding:8px">${S.subjects.length?'Ничего не найдено':'Нет предметов'}</div>`;
+}
+$('search').oninput=renderSubjects;
+$('bSchedule').onclick=()=>loggedIn()?loadCatalog():showLogin(loadCatalog);
+$('bToggleSide').onclick=()=>{const c=$('side').classList.toggle('collapsed');$('bToggleSide').textContent=c?'Развернуть':'Свернуть'};
+
+function binding(key){return (LS.get('kd_subj',{}))[key]||null}
+function saveBinding(){
+  if(!S.subject)return;const all=LS.get('kd_subj',{});
+  all[S.subject.key]={fileName:S.file?S.file.name:'',...layout(),keep_blank:$('keepBlank').checked};LS.set('kd_subj',all);
+}
+function layout(){return{sheet:$('sheet').value,topic_col:$('topicCol').value.trim().toUpperCase(),task_col:$('taskCol').value.trim().toUpperCase(),start_row:$('startRow').value}}
+function setLayout(l){
+  if(!l)return;
+  if(l.sheet&&![...$('sheet').options].some(o=>o.value===l.sheet))setSheets([...[...$('sheet').options].map(o=>o.value),l.sheet]);
+  $('sheet').value=l.sheet||$('sheet').value;$('topicCol').value=l.topic_col;$('taskCol').value=l.task_col;$('startRow').value=l.start_row;
+}
+function setSheets(names){$('sheet').innerHTML=names.map(n=>`<option>${esc(n)}</option>`).join('')}
+
+async function selectSubject(s){
+  if(S.subject&&S.subject.key===s.key)return;
+  if(S.busy){toast('Дождитесь окончания операции или нажмите «Стоп»');return}
+  S.subject=s;LS.set('kd_last',s.key);renderSubjects();
+  if(window.innerWidth<=980){$('side').classList.add('collapsed');$('bToggleSide').textContent='Развернуть'}
+  $('subjTitle').textContent=`${s.grade} · ${s.title}`;
+  marksSubject();
+  clearPlan();S.first=null;setSheets([]);setLayout({sheet:'',topic_col:'B',task_col:'C',start_row:2});$('keepBlank').checked=true;
+  const b=binding(s.key);let file=null;
+  try{file=await DB.get(s.key)}catch{}
+  if(S.subject!==s)return;
+  S.file=file||null;$('fname').textContent=file?file.name:'Файл не выбран';
+  if(file&&b){setLayout(b);$('keepBlank').checked=b.keep_blank!==false;inspect(false,true)}
+  else status('Выберите файл Excel с тематическим планом этого предмета');
+}
+
+// ------------------------------------------------------------ excel
+$('file').onchange=async()=>{
+  const f=$('file').files[0];$('file').value='';
+  if(!f)return;
+  if(!S.subject){toast('Сначала выберите предмет слева');return}
+  S.file=f;S.first=null;$('fname').textContent=f.name;
+  try{await DB.put(S.subject.key,f)}catch{toast('Браузер не дал сохранить файл — его придётся выбирать заново')}
+  inspect(true,false);
+};
+function excelForm(extra={}){const fd=new FormData();fd.append('file',S.file,S.file.name);for(const[k,v]of Object.entries(extra))fd.append(k,v);return fd}
+async function inspect(detect,keepLayout){
+  if(!S.file)return;
+  const subj=S.subject;
+  const ok=await run('Чтение Excel…',async()=>{
+    const r=await api('/api/excel/inspect',{method:'POST',form:excelForm({sheet:$('sheet').value})});
+    if(S.subject!==subj)return false;
+    const prev=layout();setSheets(r.sheets);
+    if(keepLayout&&r.sheets.includes(prev.sheet)){setLayout(prev)}
+    else if(detect&&r.layout){setLayout(r.layout);toast(`Найдены столбцы: тема ${r.layout.topic_col}, ДЗ ${r.layout.task_col}, лист «${r.layout.sheet}», данные со строки ${r.layout.start_row}`)}
+    else if(detect){if(!r.sheets.includes(prev.sheet))$('sheet').value=r.sheets[0]||'';
+      toast('Заголовки «Тема» и «Домашнее задание» не найдены. Укажите столбцы вручную.')}
+    else if(!r.sheets.includes(prev.sheet))$('sheet').value=r.sheets[0]||'';
+    return true;
+  });
+  if(ok)preview();
+}
+$('bDetect').onclick=()=>S.file?inspect(true,false):toast('Сначала выберите файл');
+$('bReload').onclick=()=>preview();
+$('sheet').onchange=()=>preview();
+$('keepBlank').onchange=()=>preview();
+['topicCol','taskCol','startRow'].forEach(id=>$(id).addEventListener('keydown',e=>{if(e.key==='Enter')preview()}));
+
+// ------------------------------------------------------------ preview / plan
+function clearPlan(){S.rows=[];S.items=[];S.overrides={};S.state=null;S.selected.clear();renderTable();renderTiles();$('first').innerHTML=''}
+async function preview(){
+  if(!S.subject||!S.file)return;
+  if(!loggedIn()){showLogin(preview);return}
+  const subj=S.subject,l=layout();
+  if(!/^\d+$/.test(String(l.start_row))||+l.start_row<1){toast('«Первая строка» должна быть числом ≥ 1');return}
+  await run('Чтение Excel и журнала…',async()=>{
+    const [rows,state]=await Promise.all([
+      api('/api/excel/rows',{method:'POST',form:excelForm({...l,keep_blank:$('keepBlank').checked?'1':'0'})}),
+      api('/api/state',{method:'POST',json:{lessons:subj.lessons}})]);
+    if(S.subject!==subj)return;
+    S.rows=rows.rows;S.state=state;S.overrides={};saveBinding();
+    await rebuild(true);
+  },preview);
+}
+function effectiveRows(){return S.rows.map(r=>S.overrides[r.number]?{number:r.number,...S.overrides[r.number]}:r)}
+async function rebuild(select){
+  const st=S.state;if(!st)return;
+  const r=await api('/api/plan',{method:'POST',json:{rows:effectiveRows(),lessons:st.lessons,currents:st.currents,
+    conflicts:st.conflicts,window:st.window,first:S.first}});
+  S.items=r.items;S.auto=r.auto;
+  const hint=r.auto==null?'с первого урока года':(r.auto>=0&&r.auto<st.lessons.length?`по совпадающим темам: ${fmtDay(st.lessons[r.auto].day)}`:`по совпадающим темам: сдвиг ${r.auto}`);
+  $('first').innerHTML=`<option value="">Автоматически (${esc(hint)})</option>`+st.lessons.map((l,i)=>
+    `<option value="${i}">${i+1}. ${fmtDay(l.day)}${l.n?', пара '+l.n:''}${l.id?'':' (нет ID)'}</option>`).join('');
+  $('first').value=S.first==null?'':String(S.first);
+  if(select)selectWritable();else{const keep=new Set([...S.selected].filter(i=>i<S.items.length));S.selected=keep}
+  renderTable();renderTiles();
+  status(`Строк Excel: ${S.rows.length}, уроков в журнале: ${st.lessons.length}. Редактирование открыто: ${fmtDay(st.window[0]).slice(0,5)} — ${fmtDay(st.window[1])}. Нажмите ✎, чтобы изменить строку.`);
+}
+$('first').onchange=()=>{S.first=$('first').value===''?null:+$('first').value;if(S.rows.length)run('Пересчёт…',()=>rebuild(true))};
+
+function tagGroup(tag){return tag==='done'?'match':tag==='neutral'?null:tag}
+function visible(){return S.items.filter(i=>S.filter==='all'||tagGroup(i.tag)===S.filter)}
+function renderTiles(){
+  const c={all:S.items.length,fill:0,replace:0,match:0,closed:0,problem:0};
+  for(const i of S.items){const g=tagGroup(i.tag);if(g)c[g]++}
+  $('tiles').innerHTML=TILES.map(([k,cap,col])=>`<div class="tile${S.filter===k?' on':''}" data-k="${k}"><b style="color:var(${col})">${S.items.length?c[k]:'—'}</b><span>${cap}</span></div>`).join('');
+  $('tiles').querySelectorAll('.tile').forEach(t=>t.onclick=()=>{S.filter=S.filter===t.dataset.k?'all':t.dataset.k;renderTiles();renderTable()});
+}
+function rowHtml(it){
+  const l=it.lesson,site=[it.current.topic,it.current.task].filter(Boolean).join(' / ')||'—';
+  const ed=it.row!=null&&S.overrides[it.row]?' <span class="edited">изменено</span>':'';
+  return `<tr class="it t-${it.tag}${S.selected.has(it.index)?' sel':''}" data-i="${it.index}">
+    <td class="c"><input type="checkbox" ${S.selected.has(it.index)?'checked':''}></td>
+    <td class="d">${l?fmtDay(l.day):'—'}</td><td>${l&&l.n?l.n:'—'}</td><td>${it.row??'—'}</td>
+    <td><div class="clip">${esc(it.wanted.topic)||'—'}${ed}</div></td><td><div class="clip">${esc(it.wanted.task)||'—'}</div></td>
+    <td><div class="clip muted">${esc(site)}</div></td><td><span class="pill" title="${esc(it.message||'')}">${esc(it.status)}</span></td>
+    <td>${it.row!=null?'<button class="btn sm" data-edit>✎</button>':''}</td></tr>`;
+}
+function renderTable(){
+  const v=visible();$('tbody').innerHTML=v.map(rowHtml).join('');
+  $('placeholder').classList.toggle('hide',S.items.length>0);
+  if(S.items.length&&!v.length){$('placeholder').classList.remove('hide');$('placeholder').textContent='В этой группе строк нет'}
+  else $('placeholder').textContent='Выберите предмет слева и файл Excel — таблица появится здесь.';
+  $('checkAll').checked=v.length>0&&v.every(i=>S.selected.has(i.index));
+  updateApplyLabel();
+}
+function updateRow(it){const tr=$('tbody').querySelector(`tr[data-i="${it.index}"]`);if(tr){tr.outerHTML=rowHtml(it);const n=$('tbody').querySelector(`tr[data-i="${it.index}"]`);n&&n.scrollIntoView({block:'nearest'})}}
+$('tbody').addEventListener('click',e=>{
+  const tr=e.target.closest('tr.it');if(!tr)return;const i=+tr.dataset.i;
+  if(e.target.closest('[data-edit]')){editItem(i);return}
+  const on=!S.selected.has(i);
+  if(e.shiftKey&&S.lastClick!=null){const v=visible().map(x=>x.index);const a=v.indexOf(S.lastClick),b=v.indexOf(i);
+    if(a>=0&&b>=0)v.slice(Math.min(a,b),Math.max(a,b)+1).forEach(x=>on?S.selected.add(x):S.selected.delete(x))}
+  else on?S.selected.add(i):S.selected.delete(i);
+  S.lastClick=i;renderTable();
+});
+$('tbody').addEventListener('dblclick',e=>{const tr=e.target.closest('tr.it');if(tr&&!e.target.closest('button,input'))editItem(+tr.dataset.i)});
+$('checkAll').onchange=()=>{const v=visible();v.forEach(i=>$('checkAll').checked?S.selected.add(i.index):S.selected.delete(i.index));renderTable()};
+function selectWritable(){S.selected=new Set(S.items.filter(i=>i.status==='Заполнить'||(i.status==='Заменить'&&$('replace').checked)).map(i=>i.index))}
+$('bSelect').onclick=()=>{selectWritable();renderTable()};
+$('replace').checked=LS.get('kd_replace',true);
+$('replace').onchange=()=>{LS.set('kd_replace',$('replace').checked);selectWritable();renderTable()};
+function updateApplyLabel(){const n=S.selected.size;$('bApply').textContent=n?`Заполнить выбранные (${n})`:'Заполнить выбранные'}
+
+// ------------------------------------------------------------ edit
+let editIndex=null;
+function editItem(i){
+  const it=S.items[i];if(!it||it.row==null||S.busy)return;editIndex=i;
+  $('eTitle').textContent=`Строка Excel ${it.row}`+(it.lesson?` · ${fmtDay(it.lesson.day)}`:'');
+  $('eTopic').value=it.wanted.topic;$('eTask').value=it.wanted.task;
+  $('eTopicSite').textContent='На сайте сейчас: '+(it.current.topic||'—');$('eTaskSite').textContent='На сайте сейчас: '+(it.current.task||'—');
+  $('mEdit').classList.add('on');$('eTopic').focus();
+}
+$('eCancel').onclick=()=>$('mEdit').classList.remove('on');
+$('eReset').onclick=()=>{const it=S.items[editIndex];const orig=S.rows.find(r=>r.number===it.row);if(orig){$('eTopic').value=orig.topic;$('eTask').value=orig.task}};
+$('eOk').onclick=async()=>{
+  const it=S.items[editIndex];$('mEdit').classList.remove('on');
+  const val={topic:$('eTopic').value.trim(),task:$('eTask').value.trim()};
+  const orig=S.rows.find(r=>r.number===it.row);
+  if(orig&&orig.topic===val.topic&&orig.task===val.task)delete S.overrides[it.row];else S.overrides[it.row]=val;
+  await run('Пересчёт…',()=>rebuild(false));
+};
+document.addEventListener('keydown',e=>{if(e.key==='Escape'){$('mEdit').classList.remove('on')}});
+
+// ------------------------------------------------------------ writing
+async function apply(){
+  const replace=$('replace').checked;
+  const chosen=[...S.selected].sort((a,b)=>a-b).map(i=>S.items[i]).filter(Boolean);
+  let todo=chosen.filter(i=>i.writable);
+  if(!todo.length){await confirmBox('Нечего записывать','Среди выбранных строк нет уроков со статусом «Заполнить» или «Заменить».',false);return}
+  const nRep=todo.filter(i=>i.status==='Заменить').length;
+  if(!replace){todo=todo.filter(i=>i.status!=='Заменить');
+    if(!todo.length){await confirmBox('Нечего записывать','Выбраны только строки «Заменить», а замена выключена.',false);return}}
+  let text=`Отправить в журнал ${todo.length} урок(ов)?\n\nЗаполнить пустые: ${todo.length-(replace?nRep:0)}\nЗаменить существующие: ${replace?nRep:0}`;
+  if(nRep&&!replace)text+=` (ещё ${nRep} пропустим: замена выключена)`;
+  if(!await confirmBox('Подтверждение',text))return;
+  const lessons=S.state.lessons,subj=S.subject;
+  const counts={},problems=[];let stopped=false;
+  await run('Запись в журнал…',async()=>{
+    for(let n=0;n<todo.length;n++){
+      if(S.cancel){stopped=true;break}
+      const it=todo[n],l=it.lesson;
+      const siblings=lessons.filter(x=>x.id&&x.day===l.day);
+      const r=await api('/api/write',{method:'POST',json:{lesson:l,siblings,wanted:it.wanted,replace}});
+      if(S.subject!==subj)return;
+      const keepOld=['Ошибка — остановлено','Конфликт данных — пропущено','Закрыто для редактирования'].includes(r.status);
+      const upd={...it,status:r.status,tag:r.tag,current:keepOld?it.current:r.current,writable:false,message:r.message};
+      S.items[it.index]=upd;S.selected.delete(it.index);updateRow(upd);renderTiles();updateApplyLabel();
+      counts[r.status]=(counts[r.status]||0)+1;
+      if(r.message||r.tag==='problem')problems.push(`${fmtDay(l.day)}: ${r.message||r.status}`);
+      progress(n+1,todo.length);status(`Записано ${n+1} из ${todo.length}`);
+      if(r.stop){stopped=true;break}
+    }
+    const summary=Object.entries(counts).map(([k,v])=>`${k}: ${v}`).join('\n')||'Ничего не обработано';
+    status('Готово. '+summary.replace(/\n/g,'; ')+(stopped?' (остановлено)':''));
+    const err=counts['Ошибка — остановлено'];
+    await confirmBox(err?'Остановлено':'Готово',summary+(problems.length?'\n\n'+problems.join('\n'):'')+
+      (err?'\n\nПроверьте журнал на сайте kundoluk.edu.gov.kg.':''),false);
+  },null);
+}
+$('bApply').onclick=()=>{if(!S.items.length)return toast('Сначала загрузите план');if(!loggedIn())return showLogin();apply()};
+$('bStop').onclick=()=>{S.cancel=true;status('Останавливаю после текущего урока…')};
+
+
+// ------------------------------------------------------------ tabs
+function setTab(t){
+  document.querySelectorAll('.tabs button').forEach(b=>b.classList.toggle('on',b.dataset.tab===t));
+  $('tabTopics').classList.toggle('hide',t!=='topics');$('tabMarks').classList.toggle('hide',t!=='marks');
+  LS.set('kd_tab',t);
+  if(t==='marks'&&S.subject&&!M.grid&&loggedIn())marksLoad();
+  if(t==='topics'&&S.subject&&S.file&&!S.items.length&&loggedIn())setTimeout(preview,0);
+}
+document.querySelectorAll('.tabs button').forEach(b=>b.onclick=()=>setTab(b.dataset.tab));
+
+// ------------------------------------------------------------ marks: таблица как в Excel
+const M={grid:null,cols:[],pending:new Map(),targets:{},result:new Map(),sel:null,act:null,drag:false,busy:false,cancel:false};
+const ABS=new Set(['н','нб','n','ж','жок','отс','н/б','y']);
+const TODAY=()=>new Date(Date.now()+6*3600e3).toISOString().slice(0,10);
+function parseMark(v){const t=String(v??'').trim().toLowerCase();if(!t)return'';if(ABS.has(t))return'Н';if(/^[1-5]$/.test(t))return t;return null}
+function mText(v){return !v?'':v.absent?'Н':v.custom?String(v.custom):v.mark?String(v.mark):''}
+const key=(r,c)=>r+'|'+c;
+const isTargetCol=c=>c===M.cols.length;               // последний редактируемый столбец — «Итог»
+const isFuture=c=>!isTargetCol(c)&&M.cols[c]&&M.cols[c].day>TODAY();
+function cur(r,c){const st=M.grid.students[r];return st.marks[M.cols[c].id]||[]}
+function cellKind(r,c){
+  const p=M.pending.get(key(r,c));if(p===undefined)return'';
+  const ex=cur(r,c);if(!ex.length)return'p-new';
+  if(ex.length>1)return'p-skip';if(mText(ex[0])===p)return'';
+  return $('mReplace').checked?'p-rep':'p-skip';
+}
+function avgOf(r){
+  const vals=[];M.cols.forEach((col,c)=>{const p=M.pending.get(key(r,c));const ex=cur(r,c);const kind=cellKind(r,c);
+    if(p!==undefined&&(kind==='p-new'||kind==='p-rep')){if(p!=='Н')vals.push(+p)}
+    else ex.forEach(v=>{if(!v.absent&&v.mark)vals.push(v.mark)})});
+  return vals.length?vals.reduce((a,b)=>a+b,0)/vals.length:null;
+}
+function fmtAvg(a){return a==null?'—':a.toFixed(2).replace('.',',')}
+function mClass(t){return t==='Н'?'ab':t?'m'+t:''}
+
+function presetRange(v){
+  const t=TODAY();let from=t;
+  const d=new Date(t+'T00:00:00Z');
+  if(v==='2w'){d.setUTCDate(d.getUTCDate()-13);from=d.toISOString().slice(0,10)}
+  if(v==='month')from=t.slice(0,8)+'01';
+  if(v==='3m'){d.setUTCMonth(d.getUTCMonth()-3);from=d.toISOString().slice(0,10)}
+  if(v==='year'){const y=+t.slice(0,4);from=(t>=`${y}-08-15`?y:y-1)+'-09-01'}
+  $('mFrom').value=from;$('mTo').value=t;
+}
+$('mPreset').onchange=()=>{if($('mPreset').value){presetRange($('mPreset').value);LS.set('kd_mpreset',$('mPreset').value);$('mPreset').value='';marksLoad()}};
+function marksSubject(){
+  M.grid=null;M.pending.clear();M.targets={};M.result.clear();M.sel=M.act=null;
+  const s=S.subject;$('mSubj').textContent=s?`${s.grade} · ${s.title}`:'Предмет не выбран';
+  if(!$('mFrom').value)presetRange(LS.get('kd_mpreset','month'));
+  renderMarks();
+  if(!$('tabMarks').classList.contains('hide')&&s&&loggedIn())setTimeout(marksLoad,0);
+}
+async function marksLoad(){
+  if(!S.subject)return toast('Сначала выберите предмет слева');
+  if(!loggedIn())return showLogin(marksLoad);
+  if(S.busy){M.again=true;return}   // период поменяли во время загрузки — загрузим ещё раз после неё
+  if(M.pending.size&&!await confirmBox('Перезагрузить?',`Есть ${M.pending.size} не записанных изменений. Загрузить заново и потерять их?`))return;
+  const from=$('mFrom').value,to=$('mTo').value,subj=S.subject;
+  const lessons=subj.lessons.filter(l=>l.id&&l.day>=from&&l.day<=to);
+  if(!lessons.length){M.grid=null;renderMarks();return toast('В этом периоде нет уроков')}
+  await run('Загрузка оценок…',async()=>{
+    const g=await api('/api/marks/range',{method:'POST',json:{lessons}});
+    if(S.subject!==subj)return;
+    M.grid=g;M.cols=g.columns;M.pending.clear();M.result.clear();M.targets={};
+    M.act={r:0,c:Math.max(0,M.cols.findLastIndex(c=>c.day<=TODAY()))};M.sel={r0:M.act.r,c0:M.act.c,r1:M.act.r,c1:M.act.c};
+    renderMarks();
+    status(`Учеников: ${g.students.length}, уроков: ${g.columns.length} (запросов к сайту: ${g.requests}). Выделяйте ячейки и вводите 1–5 / Н, Ctrl+V — вставка из Excel.`);
+    $('mWrap').focus();
+  },marksLoad);
+  if(M.again){M.again=false;marksLoad()}
+}
+$('mLoad').onclick=marksLoad;
+
+function renderMarks(){
+  const g=M.grid;
+  $('mPlaceholder').classList.toggle('hide',!!(g&&g.students.length));
+  if(g&&!g.students.length)$('mPlaceholder').textContent='В журнале нет учеников';
+  if(!g){$('mHead').innerHTML='';$('mBody').innerHTML='';updateMarksBtn();return}
+  const t=TODAY();
+  $('mHead').innerHTML='<tr><th class="nm">Ученик</th>'+M.cols.map(c=>`<th class="cl${c.day>t?' fut':''}">${fmtDay(c.day).slice(0,5)}${c.n?`<br><small>${c.n} пара</small>`:''}</th>`).join('')
+    +'<th class="cl tg">Итог</th><th class="cl">Средняя</th></tr>';
+  $('mBody').innerHTML=g.students.map((st,r)=>'<tr>'+`<td class="nm" title="${esc(st.name)}">${r+1}. ${esc(st.name)}</td>`
+    +M.cols.map((_,c)=>`<td class="cl" data-r="${r}" data-c="${c}"></td>`).join('')
+    +`<td class="cl tg" data-r="${r}" data-c="${M.cols.length}"></td><td class="avg" data-avg="${r}"></td></tr>`).join('');
+  paintAll();
+}
+function paintCell(td){
+  const r=+td.dataset.r,c=+td.dataset.c,st=M.grid.students[r];
+  let cls='cl',txt;
+  if(isTargetCol(c)){cls+=' tg';txt=M.targets[st.id]||'';if(txt)cls+=' '+mClass(txt)}
+  else{
+    if(isFuture(c))cls+=' fut';
+    const p=M.pending.get(key(r,c)),res=M.result.get(key(r,c)),kind=cellKind(r,c);
+    if(p!==undefined&&kind){const ex=cur(r,c);txt=(kind==='p-new'?'':ex.map(mText).join(' ')+'→')+p;cls+=' '+kind;if(kind==='p-skip')td.title=ex.length>1?'Несколько оценок — не трогаем':'Включите «Заменять существующие», чтобы записать'}
+    else{const ex=cur(r,c);txt=ex.map(mText).join(' ');cls+=' '+mClass(ex.length===1?mText(ex[0]):'')}
+    if(res){cls+=res[0]?' r-ok':' r-err';td.title=res[1]||''}else if(!kind||kind!=='p-skip')td.title='';
+  }
+  const s=M.sel;if(s&&r>=Math.min(s.r0,s.r1)&&r<=Math.max(s.r0,s.r1)&&c>=Math.min(s.c0,s.c1)&&c<=Math.max(s.c0,s.c1))cls+=' sel';
+  if(M.act&&M.act.r===r&&M.act.c===c)cls+=' act';
+  td.className=cls;td.textContent=txt;
+}
+function paintAll(){
+  $('mBody').querySelectorAll('td.cl').forEach(paintCell);
+  $('mBody').querySelectorAll('td.avg').forEach(td=>{const r=+td.dataset.avg,a=avgOf(r);td.textContent=fmtAvg(a);
+    const tg=M.targets[M.grid.students[r].id];td.className='avg '+(a==null?'':mClass(String(Math.floor(a+0.5))));
+    td.title=tg?`Итог ${tg}: ${a!=null&&Math.floor(a+0.5)==tg?'выходит':'пока не выходит'}`:''});
+  updateMarksBtn();
+}
+function selCells(){if(!M.sel)return[];const s=M.sel,out=[];
+  for(let r=Math.min(s.r0,s.r1);r<=Math.max(s.r0,s.r1);r++)for(let c=Math.min(s.c0,s.c1);c<=Math.max(s.c0,s.c1);c++)out.push([r,c]);return out}
+function setActive(r,c,extend){
+  const R=M.grid.students.length,C=M.cols.length+1;r=Math.max(0,Math.min(R-1,r));c=Math.max(0,Math.min(C-1,c));
+  M.act={r,c};if(extend&&M.sel){M.sel.r1=r;M.sel.c1=c}else M.sel={r0:r,c0:c,r1:r,c1:c};
+  paintAll();const td=$('mBody').querySelector(`td[data-r="${r}"][data-c="${c}"]`);td&&td.scrollIntoView({block:'nearest',inline:'nearest'});
+}
+function setValue(r,c,v){ // v: '5'|'Н'|'' ; возвращает false, если нельзя
+  const st=M.grid.students[r];
+  if(isTargetCol(c)){if(v==='Н'||v==='1')return false;if(v)M.targets[st.id]=v;else delete M.targets[st.id];return true}
+  if(isFuture(c))return false;
+  M.result.delete(key(r,c));M.auto&&M.auto.delete(key(r,c));
+  if(!v){M.pending.delete(key(r,c));return true}
+  const ex=cur(r,c);if(ex.length===1&&mText(ex[0])===v){M.pending.delete(key(r,c));return true}
+  M.pending.set(key(r,c),v);return true;
+}
+let skippedFuture=0;
+function applyToSelection(v){
+  if(!M.grid)return;let bad=0;
+  const cells=selCells();for(const[r,c]of cells)if(!setValue(r,c,v))bad++;
+  if(cells.length===1&&v)setActive(M.act.r+1,M.act.c);else paintAll();
+  if(bad)toast(`${bad} ячеек пропущено: будущие уроки или неверное значение для «Итог»`);
+}
+// мышь
+$('mBody').addEventListener('mousedown',e=>{const td=e.target.closest('td.cl');if(!td)return;e.preventDefault();$('mWrap').focus();
+  setActive(+td.dataset.r,+td.dataset.c,e.shiftKey);M.drag=true});
+$('mBody').addEventListener('mouseover',e=>{if(!M.drag)return;const td=e.target.closest('td.cl');if(!td||!M.sel)return;
+  M.sel.r1=+td.dataset.r;M.sel.c1=+td.dataset.c;paintAll()});
+document.addEventListener('mouseup',()=>{M.drag=false});
+$('mHead').addEventListener('mousedown',e=>{const th=e.target.closest('th.cl');if(!th||!M.grid)return;   // клик по дате — весь столбец
+  const c=[...th.parentNode.children].indexOf(th)-1;if(c<0||c>M.cols.length)return;e.preventDefault();
+  M.sel={r0:0,c0:c,r1:M.grid.students.length-1,c1:c};M.act={r:0,c};paintAll();$('mWrap').focus()});
+// клавиатура
+$('mWrap').addEventListener('keydown',e=>{
+  if(!M.grid||!M.act)return;const {r,c}=M.act;
+  const mv={ArrowUp:[-1,0],ArrowDown:[1,0],ArrowLeft:[0,-1],ArrowRight:[0,1],Enter:[1,0],Tab:[0,e.shiftKey?-1:1]}[e.key];
+  if(mv){e.preventDefault();setActive(r+mv[0],c+mv[1],e.shiftKey&&e.key.startsWith('Arrow'));return}
+  if(e.key==='Delete'||e.key==='Backspace'){e.preventDefault();applyToSelection('');return}
+  if(e.key==='Escape'){setActive(r,c);return}
+  if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='a'){e.preventDefault();M.sel={r0:0,c0:0,r1:M.grid.students.length-1,c1:M.cols.length};paintAll();return}
+  if(e.ctrlKey||e.metaKey||e.altKey)return;
+  const v=parseMark(e.key);if(v){e.preventDefault();applyToSelection(v)}
+});
+// копирование
+$('mWrap').addEventListener('copy',e=>{if(!M.grid||!M.sel)return;e.preventDefault();const s=M.sel,lines=[];
+  for(let r=Math.min(s.r0,s.r1);r<=Math.max(s.r0,s.r1);r++){const row=[];for(let c=Math.min(s.c0,s.c1);c<=Math.max(s.c0,s.c1);c++){
+    const td=$('mBody').querySelector(`td[data-r="${r}"][data-c="${c}"]`);row.push(td?td.textContent:'')}lines.push(row.join('\t'))}
+  e.clipboardData.setData('text/plain',lines.join('\n'));toast('Скопировано — можно вставить в Excel')});
+// вставка: блок из Excel или «ФИО ⇥ оценки…»
+function normName(s){return String(s??'').toLowerCase().replace(/ё/g,'е').replace(/[^a-zа-яөүң\s-]/gi,' ').replace(/\s+/g,' ').trim()}
+function findStudent(name){
+  const n=normName(name);if(!n)return null;const list=M.grid.students.map((s,r)=>({r,n:normName(s.name)}));const w=n.split(' ');
+  for(const f of [x=>x.n===n,x=>x.n.startsWith(n+' '),x=>w.length>=2&&x.n.split(' ').slice(0,2).join(' ')===w.slice(0,2).join(' '),x=>w.length===1&&x.n.split(' ')[0]===n]){
+    const hit=list.filter(f);if(hit.length===1)return hit[0].r;if(hit.length>1)return -1}
+  return null;
+}
+$('mWrap').addEventListener('paste',e=>{
+  if(!M.grid||!M.act)return;e.preventDefault();
+  const rows=(e.clipboardData.getData('text/plain')||'').replace(/\r/g,'').split('\n').filter((l,i,a)=>l.trim()||i<a.length-1).map(l=>l.split('\t'));
+  if(!rows.length)return;
+  const first=rows.find(x=>x.length&&x[0].trim());
+  const byName=first&&parseMark(first[0])===null;   // первый столбец — не оценка, значит ФИО
+  let ok=0,bad=0,lost=[];
+  rows.forEach((cells,i)=>{
+    let r=M.act.r+i,vals=cells;
+    if(byName){const name=cells[0].replace(/^\s*\d+[.)]?\s*/,'');if(!name.trim())return;r=findStudent(name);vals=cells.slice(1);
+      if(r==null||r<0){lost.push(name.trim()+(r<0?' (несколько похожих)':''));return}}
+    if(r>=M.grid.students.length)return;
+    vals.forEach((raw,j)=>{const c=M.act.c+j;if(c>M.cols.length)return;const v=parseMark(raw);
+      if(v===''&&!raw.trim())return;if(v===null){bad++;return}if(setValue(r,c,v))ok++;else bad++});
+  });
+  paintAll();
+  toast(`Вставлено: ${ok}`+(bad?`, пропущено: ${bad}`:'')+(lost.length?`\nНе найдены: ${lost.slice(0,6).join(', ')}${lost.length>6?'…':''}`:''),7000);
+});
+document.querySelectorAll('#mPal [data-v]').forEach(b=>b.onclick=()=>{if(!M.grid)return toast('Сначала загрузите оценки');applyToSelection(b.dataset.v);$('mWrap').focus()});
+$('mReplace').onchange=()=>M.grid&&paintAll();
+$('mUndo').onclick=()=>{M.pending.clear();M.result.clear();M.auto&&M.auto.clear();$('aRun').textContent='Подобрать оценки';M.grid&&paintAll()};
+
+// авто-оценки под итоговую
+$('aAllTarget').onclick=()=>{if(!M.grid)return;let n=0;M.grid.students.forEach((st,r)=>{const a=avgOf(r);if(a!=null){M.targets[st.id]=String(Math.min(5,Math.max(2,Math.floor(a+0.5))));n++}});
+  paintAll();toast(`Итог заполнен по текущей средней у ${n} учеников — поправьте нужным`)};
+$('aRun').onclick=async()=>{
+  if(!M.grid)return toast('Сначала загрузите оценки');
+  M.auto||=new Set();M.roll=(M.roll||0)+1;
+  const req=[],slotsOf={};
+  M.grid.students.forEach((st,r)=>{
+    const target=M.targets[st.id];if(!target)return;
+    // прошлый автоподбор этого ученика убираем — новое нажатие даёт новый вариант, а не добавляет
+    for(const k of [...M.auto])if(k.startsWith(r+'|')){M.pending.delete(k);M.auto.delete(k)}
+    const existing=[],empty=[];
+    M.cols.forEach((col,c)=>{if(isFuture(c))return;const ex=cur(r,c),p=M.pending.get(key(r,c)),kind=cellKind(r,c);
+      if(p!==undefined&&(kind==='p-new'||kind==='p-rep')){if(p!=='Н')existing.push(+p);return}
+      if(ex.length){ex.forEach(v=>{if(!v.absent&&v.mark)existing.push(v.mark)});return}
+      empty.push(c)});
+    const take=$('aCount').value==='all'?empty.length:Math.min(empty.length,+$('aCount').value);
+    slotsOf[st.id]={r,empty};
+    req.push({id:st.id,existing,empty:empty.length,take,target});
+  });
+  if(!req.length)return confirmBox('Нет итоговых','Впишите итоговую оценку в столбец «Итог» (или нажмите «Итог = текущая средняя»).',false);
+  try{
+    const res=await api('/api/marks/auto',{method:'POST',json:{students:req,min:$('aMin').value,roll:M.roll}});
+    let set=0;const warn=[];
+    for(const x of res.results){const {r,empty}=slotsOf[x.id];const name=M.grid.students[r].name.split(' ').slice(0,2).join(' ');
+      if(x.error){warn.push(`${name}: ${x.error}`);continue}
+      x.marks.forEach((m,i)=>{const k=key(r,empty[x.slots[i]]);M.pending.set(k,String(m));M.auto.add(k);M.result.delete(k);set++});
+      if(!x.reachable)warn.push(`${name}: выйдет ${x.final??'—'} (средняя ${fmtAvg(x.average)})${x.slots.length?'':' — нет пустых уроков'}`)}
+    paintAll();
+    $('aRun').textContent='🎲 Другой вариант';
+    if(warn.length)await confirmBox('Оценки подобраны',`Подставлено ${set} оценок (ещё не записаны).\n\nНе получилось точно:\n${warn.join('\n')}\n\nПоставьте больше оценок («ставить … шт.») или понизьте «мин.»`,false);
+    else toast(`Подставлено ${set} оценок вразброс. Не нравится — нажмите «Другой вариант». На сайт ещё ничего не ушло.`,6000);
+  }catch(e){toast(e.message)}
+};
+function spread(n,take){if(take>=n)return[...Array(n).keys()];return Array.from({length:take},(_,i)=>Math.floor((i+.5)*n/take))}
+
+// запись: по урокам, с проверкой каждого
+function marksTodo(){
+  const byCol=new Map();
+  for(const [k,v]of M.pending){const [r,c]=k.split('|').map(Number);const kind=cellKind(r,c);if(kind!=='p-new'&&kind!=='p-rep')continue;
+    if(!byCol.has(c))byCol.set(c,[]);byCol.get(c).push({r,studentId:M.grid.students[r].id,value:v,kind})}
+  return [...byCol.entries()].sort((a,b)=>a[0]-b[0]);
+}
+function updateMarksBtn(){if(!M.grid){$('mApply').textContent='Записать';return}const n=marksTodo().reduce((a,[,l])=>a+l.length,0);$('mApply').textContent=n?`Записать (${n})`:'Записать'}
+$('mStop').onclick=()=>{S.cancel=true;status('Останавливаю после текущего урока…')};
+$('mApply').onclick=async()=>{
+  if(!M.grid)return toast('Сначала загрузите оценки');
+  const todo=marksTodo();const n=todo.reduce((a,[,l])=>a+l.length,0);
+  if(!n)return confirmBox('Нечего записывать','Нет новых оценок. Выделите ячейки и введите 1–5 или Н.',false);
+  const nRep=todo.reduce((a,[,l])=>a+l.filter(x=>x.kind==='p-rep').length,0);
+  if(!await confirmBox('Подтверждение',`Записать ${n} оценок за ${todo.length} урок(ов)?\n\nНовых: ${n-nRep}\nЗамен: ${nRep}\n\n`+
+    todo.slice(0,10).map(([c,l])=>`${fmtDay(M.cols[c].day)}: ${l.length}`).join('\n')+(todo.length>10?'\n…':'')))return;
+  const counts={},problems=[];let stopped=false;
+  $('mStop').disabled=false;
+  await run('Запись оценок…',async()=>{
+    for(let i=0;i<todo.length;i++){
+      if(S.cancel){stopped=true;break}
+      const [c,list]=todo[i],col=M.cols[c];
+      status(`Урок ${fmtDay(col.day)} (${i+1} из ${todo.length})…`);progress(i,todo.length);
+      const lesson=S.subject.lessons.find(l=>l.id===col.id);
+      const r=await api('/api/marks/write',{method:'POST',json:{lesson,marks:list.map(x=>({studentId:x.studentId,value:x.value})),replace:$('mReplace').checked}});
+      if(r.grid){const fresh=new Map(r.grid.students.map(s=>[s.id,s]));M.grid.students.forEach(st=>{const f=fresh.get(st.id);if(f){if(f.marks[col.id])st.marks[col.id]=f.marks[col.id];else delete st.marks[col.id]}})}
+      for(const row of r.rows||[]){if(row.status==='Без изменений')continue;const rr=M.grid.students.findIndex(s=>s.id===row.studentId);if(rr<0)continue;
+        counts[row.status]=(counts[row.status]||0)+1;const ok=['Поставлено','Заменено','Совпадает'].includes(row.status);
+        M.result.set(key(rr,c),[ok,row.status]);if(ok)M.pending.delete(key(rr,c))}
+      paintAll();
+      if(r.message)problems.push(`${fmtDay(col.day)}: ${r.message}`);
+      if(r.stop){stopped=true;break}
+    }
+    progress(todo.length,todo.length);
+    const summary=Object.entries(counts).map(([k,v])=>`${k}: ${v}`).join('\n')||'Ничего не записано';
+    status('Оценки: '+summary.replace(/\n/g,'; ')+(stopped?' (остановлено)':''));
+    await confirmBox(stopped?'Остановлено':'Готово',summary+(problems.length?'\n\n'+problems.join('\n'):'')+(stopped?'\n\nНе записанные ячейки остались подсвечены. Проверьте журнал на сайте.':''),false);
+  },null);
+  $('mStop').disabled=true;
+};
+
+// ------------------------------------------------------------ keep alive + start
+setInterval(async()=>{if(loggedIn()&&!S.busy){try{await api('/api/refresh',{method:'POST',json:{}})}catch(e){if(e instanceof AuthError)status('Сессия истекла — войдите снова')}}updateSession()},10*60*1000);
+window.addEventListener('beforeunload',e=>{if(S.busy){e.preventDefault();e.returnValue=''}});
+renderTiles();updateSession();
+if(LS.get('kd_tab','topics')==='marks')setTab('marks');
+if(loggedIn())loadCatalog();else{
+  const c=LS.get('kd_sched',null);showLogin(loadCatalog);
+  if(c)status('Войдите — расписание обновится автоматически');
+}
+</script>
+</body>
+</html>
