@@ -6,9 +6,11 @@
 
 export const PATH_OK = /^\/(journal\/[A-Za-z]+|account\/refreshsession)$/;
 const CH = /^[0-9a-f]{64}$/;
+const CLOSED = Symbol('closed');
 
 export function createRelay({ pollMs = 25_000, callMs = 60_000, aliveMs = 35_000, pickupMs = 8_000 } = {}) {
   const chans = new Map(); // ch → {jobs: [], polls: [], waits: Map(id → {resolve, timer}), seen}
+  const closed = new Map(); // ch → когда закрыт (мост узнаёт об этом и выключается)
   let seq = 0;
   const get = (ch) => {
     if (!CH.test(String(ch || ''))) throw Object.assign(new Error('Неверный канал моста'), { status: 400 });
@@ -28,16 +30,31 @@ export function createRelay({ pollMs = 25_000, callMs = 60_000, aliveMs = 35_000
     }
   };
   return {
-    alive: (ch) => { const c = chans.get(ch); return Boolean(c && Date.now() - c.seen < aliveMs); },
-    /** Мост: дождаться заданий. */
-    poll(ch) {
+    alive: (ch) => { const c = chans.get(ch); return Boolean(c && !closed.has(ch) && Date.now() - c.seen < aliveMs); },
+    /** Мост: дождаться заданий. fresh — первый опрос после нажатия «⚡» (снимает прежнее закрытие). */
+    poll(ch, { fresh = false } = {}) {
+      if (fresh) closed.delete(ch);
+      else if (closed.has(ch)) { get(ch); return Promise.resolve({ jobs: [], closed: true }); }
       const c = get(ch);
       c.seen = Date.now();
-      if (c.jobs.length) return Promise.resolve(c.jobs.splice(0, 10));
+      if (c.jobs.length) return Promise.resolve({ jobs: c.jobs.splice(0, 10) });
       return new Promise((resolve) => {
-        const p = { resolve, timer: setTimeout(() => { c.polls = c.polls.filter((x) => x !== p); c.seen = Date.now(); resolve([]); }, pollMs) };
+        const p = { resolve: (jobs) => resolve(jobs === CLOSED ? { jobs: [], closed: true } : { jobs }),
+          timer: setTimeout(() => { c.polls = c.polls.filter((x) => x !== p); c.seen = Date.now(); resolve({ jobs: [] }); }, pollMs) };
         c.polls.push(p);
       });
+    },
+    /** Страница: выход или смена аккаунта — мост этого канала выключается, на сервере ничего не остаётся. */
+    close(ch) {
+      if (!CH.test(String(ch || ''))) return false;
+      const c = chans.get(ch);
+      closed.set(ch, Date.now());
+      for (const [k, t] of closed) if (Date.now() - t > 10 * 60_000) closed.delete(k);
+      if (!c) return true;
+      for (const p of c.polls) { clearTimeout(p.timer); p.resolve(CLOSED); }
+      for (const [, w] of c.waits) { clearTimeout(w.timer); w.resolve({ status: 0, bridge: false }); }
+      chans.delete(ch);
+      return true;
     },
     /** Мост: ответ на задание. */
     result(ch, id, status, text) {
@@ -53,6 +70,7 @@ export function createRelay({ pollMs = 25_000, callMs = 60_000, aliveMs = 35_000
     /** Страница: выполнить запрос через мост. */
     call(ch, { path, method = 'POST', body = null }) {
       const c = get(ch);
+      if (closed.has(ch)) return Promise.resolve({ status: 0, bridge: false });
       if (!PATH_OK.test(String(path))) return Promise.resolve({ status: 403, text: '{"resultMessage":"Мост: путь запрещён"}' });
       if (Date.now() - c.seen > aliveMs) return Promise.resolve({ status: 0, bridge: false });
       const id = 'j' + ++seq;

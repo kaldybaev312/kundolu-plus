@@ -61,7 +61,8 @@ export function createRouter(opts = {}) {
     next();
   });
   const relayErr = (res, e) => res.status(e.status || 500).json({ error: e.message });
-  r.post('/relay/poll', async (req, res) => { try { res.json({ jobs: await relay.poll(req.body.ch) }); } catch (e) { relayErr(res, e); } });
+  r.post('/relay/poll', async (req, res) => { try { res.json(await relay.poll(req.body.ch, { fresh: Boolean(req.body.fresh) })); } catch (e) { relayErr(res, e); } });
+  r.post('/relay/close', (req, res) => res.json({ ok: relay.close(String(req.body?.ch || '')) }));
   r.post('/relay/result', (req, res) => { try { const b = req.body; res.json({ ok: relay.result(b.ch, b.id, b.status, b.text) }); } catch (e) { relayErr(res, e); } });
   r.post('/relay/call', async (req, res) => { try { res.json(await relay.call(req.body.ch, req.body)); } catch (e) { relayErr(res, e); } });
   r.post('/relay/status', (req, res) => res.json({ bridge: relay.alive(String(req.body?.ch || '')) }));

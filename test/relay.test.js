@@ -12,7 +12,7 @@ test('relay: call waits for bridge, bridge polls and answers', async () => {
   const poll1 = r.poll(CH);                     // мост подключился
   assert.equal(r.alive(CH), true);
   const call = r.call(CH, { path: '/journal/GetLessonEditWindows', body: '{}' });
-  const jobs = await poll1;
+  const { jobs } = await poll1;
   assert.equal(jobs.length, 1);
   assert.equal(jobs[0].path, '/journal/GetLessonEditWindows');
   assert.equal(r.result(CH, jobs[0].id, 200, '{"resultCode":0}'), true);
@@ -31,6 +31,19 @@ test('relay: bridge gone (tab closed) → fast error, not a minute of waiting', 
   assert.equal(res.bridge, false);
   assert.ok(Date.now() - t0 < 1000);
   assert.equal(r.alive(CH), false);
+});
+
+test('relay: close switches the bridge off; a new «⚡» reopens', async () => {
+  const r = createRelay({ pollMs: 5000, callMs: 5000 });
+  const waiting = r.poll(CH, { fresh: true });
+  assert.equal(r.close(CH), true);
+  assert.deepEqual(await waiting, { jobs: [], closed: true });          // ждущий опрос узнал сразу
+  assert.deepEqual(await r.poll(CH), { jobs: [], closed: true });      // и следующие тоже
+  assert.equal(r.alive(CH), false);
+  assert.equal((await r.call(CH, { path: '/journal/A' })).bridge, false);
+  const again = r.poll(CH, { fresh: true });                            // закладку нажали заново
+  assert.equal(r.alive(CH), true);
+  r.close(CH); await again;
 });
 
 test('relay over HTTP: CORS for Kundoluk origin, text/plain bodies', async () => {

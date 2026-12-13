@@ -362,21 +362,38 @@ const LS = {get(k,d){try{const v=localStorage.getItem(k);return v==null?d:JSON.p
             set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){toast('Хранилище браузера переполнено: '+e.message)}}};
 
 const S = {
+  account: '',
   token: sessionStorage.getItem('kd_token') || '', expires: sessionStorage.getItem('kd_exp') || '',
   subjects: [], subject: null, file: null, rows: [], overrides: {}, state: null, items: [],
   first: null, auto: null, selected: new Set(), filter: 'all', busy: false, cancel: false, lastClick: null,
 };
 
+// ------------------------------------------------------------ смена аккаунта
+function switchAccount(sub){
+  // старый канал ретранслятора закрываем; связь с вкладкой Kundoluk остаётся — она уже под новым аккаунтом
+  const och=sessionStorage.getItem('kd_chan');
+  if(och){fetch('./api/relay/close',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({ch:och})}).catch(()=>{});sessionStorage.removeItem('kd_chan');KDB.relayOk=false}
+  S.subjects=[];S.subject=null;S.file=null;S.first=null;S.fileGen=(S.fileGen||0)+1;
+  try{clearPlan();renderSubjects();$('subjTitle').textContent='Предмет не выбран';$('fname').textContent='Файл не выбран';setSheets([])}catch{}
+  try{M.grid=null;M.pending.clear();M.targets={};M.result.clear();M.skud=null;renderMarks();$('mSubj').textContent='Предмет не выбран'}catch{}
+  try{SK.groups=null}catch{}
+  ['kd_sched','kd_subj','kd_last','kd_skudmap'].forEach(k=>{try{localStorage.removeItem(k)}catch{}});   // старые общие кэши (до v20)
+  S.account=sub;
+  setTimeout(()=>toast('Другой аккаунт Kundoluk — данные прежнего убраны с экрана'),300);
+}
 // ------------------------------------------------------------ helpers
 function toast(text, ms=4500){const t=$('toast');t.textContent=text;t.style.display='block';clearTimeout(t._h);t._h=setTimeout(()=>t.style.display='none',ms)}
 function status(text){$('status').textContent=text}
 function progress(done,total){$('bar').style.width=total?Math.round(100*done/total)+'%':'0'}
 function esc(s){return String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]))}
 function fmtDay(iso){const [y,m,d]=iso.split('-');return `${d}.${m}.${y}`}
+function tokenSub(t){try{const p=JSON.parse(atob(String(t).split('.')[1].replace(/-/g,'+').replace(/_/g,'/')));return String(p.sub||p.nameid||p.unique_name||'')}catch{return''}}
+// У каждого аккаунта своё хранилище: расписание, привязки Excel, последний предмет, группы СКУД
+const K=name=>name+':'+(S.account||tokenSub(S.token)||'anon');
 function setToken(t,exp){
-  if(t){S.token=t;sessionStorage.setItem('kd_token',t)}
+  if(t){const sub=tokenSub(t);if(S.account&&sub&&sub!==S.account)switchAccount(sub);S.account=sub||S.account;S.token=t;sessionStorage.setItem('kd_token',t)}
   if(exp!==undefined){S.expires=exp||'';sessionStorage.setItem('kd_exp',S.expires)}
-  if(!t&&exp===null){S.token='';S.expires='';sessionStorage.removeItem('kd_token');sessionStorage.removeItem('kd_exp')}
+  if(!t&&exp===null){closeBridge();S.token='';S.expires='';sessionStorage.removeItem('kd_token');sessionStorage.removeItem('kd_exp')}
   updateSession();
 }
 function tokenExp(t){try{const p=JSON.parse(atob(t.split('.')[1].replace(/-/g,'+').replace(/_/g,'/')));return p.exp?new Date(p.exp*1000):null}catch{return null}}
@@ -553,22 +570,22 @@ $('bAccount').onclick=async()=>{
 async function loadCatalog(){
   await run('Загрузка расписания…',async()=>{
     const w=await api('/api/weeks');
-    let cache=LS.get('kd_sched',{});
+    let cache=LS.get(K('kd_sched'),{});
     if(cache.yearStart!==w.yearStart)cache={yearStart:w.yearStart,weeks:{}};
     const todo=w.weeks.filter(m=>!cache.weeks[m]||m>=w.refreshFrom);
     for(let i=0;i<todo.length;i++){
-      if(S.cancel){LS.set('kd_sched',cache);throw new Error('Загрузка расписания остановлена')}
+      if(S.cancel){LS.set(K('kd_sched'),cache);throw new Error('Загрузка расписания остановлена')}
       progress(i,todo.length);status(`Расписание недели ${fmtDay(todo[i])} (${i+1} из ${todo.length})`);
       const r=await api('/api/week?date='+todo[i]);
       cache.weeks[todo[i]]={fetched:new Date().toISOString(),rows:r.rows};
     }
-    LS.set('kd_sched',cache);
+    LS.set(K('kd_sched'),cache);
     const rows=w.weeks.flatMap(m=>(cache.weeks[m]||{rows:[]}).rows);
     const c=await api('/api/catalog',{method:'POST',json:{rows}});
     S.subjects=c.subjects;renderSubjects();
     const n=S.subjects.reduce((a,s)=>a+s.lessons.length,0);
     status(`Предметов: ${S.subjects.length}, уроков с точным ID: ${n}`);
-    const last=S.subject?S.subject.key:LS.get('kd_last','');
+    const last=S.subject?S.subject.key:LS.get(K('kd_last'),'');
     S.subject=null;
     const found=S.subjects.find(s=>s.key===last);
     if(found)setTimeout(()=>selectSubject(found),0);else if(S.subjects.length)status('Выберите предмет слева');
@@ -589,10 +606,10 @@ $('search').oninput=renderSubjects;
 $('bSchedule').onclick=()=>loggedIn()?loadCatalog():showLogin(loadCatalog);
 $('bToggleSide').onclick=()=>{const c=$('side').classList.toggle('collapsed');$('bToggleSide').textContent=c?'Развернуть':'Свернуть'};
 
-function binding(key){return (LS.get('kd_subj',{}))[key]||null}
+function binding(key){return (LS.get(K('kd_subj'),{}))[key]||null}
 function saveBinding(){
-  if(!S.subject)return;const all=LS.get('kd_subj',{});
-  all[S.subject.key]={fileName:S.file?S.file.name:'',...layout(),keep_blank:$('keepBlank').checked};LS.set('kd_subj',all);
+  if(!S.subject)return;const all=LS.get(K('kd_subj'),{});
+  all[S.subject.key]={fileName:S.file?S.file.name:'',...layout(),keep_blank:$('keepBlank').checked};LS.set(K('kd_subj'),all);
 }
 function layout(){return{sheet:$('sheet').value,topic_col:$('topicCol').value.trim().toUpperCase(),task_col:$('taskCol').value.trim().toUpperCase(),start_row:$('startRow').value}}
 function setLayout(l){
@@ -605,13 +622,13 @@ function setSheets(names){$('sheet').innerHTML=names.map(n=>`<option>${esc(n)}</
 async function selectSubject(s){
   if(S.subject&&S.subject.key===s.key)return;
   if(S.busy){toast('Дождитесь окончания операции или нажмите «Стоп»');return}
-  S.subject=s;LS.set('kd_last',s.key);renderSubjects();
+  S.subject=s;LS.set(K('kd_last'),s.key);renderSubjects();
   if(window.innerWidth<=980){$('side').classList.add('collapsed');$('bToggleSide').textContent='Развернуть'}
   $('subjTitle').textContent=`${s.grade} · ${s.title}`;
   marksSubject();
   clearPlan();S.first=null;setSheets([]);setLayout({sheet:'',topic_col:'B',task_col:'C',start_row:2});$('keepBlank').checked=true;
   const b=binding(s.key);let file=null;const gen=S.fileGen=(S.fileGen||0)+1;
-  try{file=await DB.get(s.key)}catch{}
+  try{file=await DB.get(K(s.key))}catch{}
   if(S.subject!==s||S.fileGen!==gen)return;   // пока искали сохранённый файл, пользователь выбрал свой
   S.file=file||null;$('fname').textContent=file?file.name:'Файл не выбран';
   if(file&&b){setLayout(b);$('keepBlank').checked=b.keep_blank!==false;inspect(false,true)}
@@ -624,7 +641,7 @@ $('file').onchange=async()=>{
   if(!f)return;
   if(!S.subject){toast('Сначала выберите предмет слева');return}
   S.fileGen=(S.fileGen||0)+1;S.file=f;S.first=null;$('fname').textContent=f.name;
-  try{await DB.put(S.subject.key,f)}catch{toast('Браузер не дал сохранить файл — его придётся выбирать заново')}
+  try{await DB.put(K(S.subject.key),f)}catch{toast('Браузер не дал сохранить файл — его придётся выбирать заново')}
   inspect(true,false);
 };
 function excelForm(extra={}){const fd=new FormData();fd.append('file',S.file,S.file.name);for(const[k,v]of Object.entries(extra))fd.append(k,v);return fd}
@@ -1089,11 +1106,11 @@ async function skLoadGroups(){
 }
 function skPickGroup(){
   if(!S.subject||!SK.groups)return'';
-  const map=LS.get('kd_skudmap',{});let id=map[S.subject.grade];
+  const map=LS.get(K('kd_skudmap'),{});let id=map[S.subject.grade];
   if(!id||!SK.groups.some(g=>g.id===id)){const g=skGuess(S.subject.grade,SK.groups);id=g?g.id:''}
   $('sGroup').value=id;return id;
 }
-$('sGroup').onchange=()=>{if(!S.subject)return;const map=LS.get('kd_skudmap',{});map[S.subject.grade]=$('sGroup').value;LS.set('kd_skudmap',map);if($('sGroup').value)skCheck()};
+$('sGroup').onchange=()=>{if(!S.subject)return;const map=LS.get(K('kd_skudmap'),{});map[S.subject.grade]=$('sGroup').value;LS.set(K('kd_skudmap'),map);if($('sGroup').value)skCheck()};
 async function skAuto(){if(!SK.enabled||!M.grid)return;try{await skLoadGroups();if(skPickGroup())skCheck(true);else skInfo('выберите группу СКУД — один раз для этой группы')}catch(e){skInfo('СКУД: '+e.message)}}
 async function skCheck(quiet){
   if(!M.grid)return toast('Сначала загрузите оценки');
@@ -1138,32 +1155,36 @@ $('skOk').onclick=()=>{
 const APP_URL=location.origin+location.pathname;
 window.name='kundoluk_web';   // по этому имени закладка находит уже открытую вкладку программы
 function bookmarklet(){
-  // Работает на странице Kundoluk: 1) находит действующий токен (iss: MONKundoluk);
-  // 2) ставит «мост» — эта вкладка выполняет запросы программы к /api/journal/* от вашего имени
-  //    (только эти пути). Связь: напрямую с вкладкой программы, а если браузер не даёт —
-  //    через сервер программы (канал = sha256 токена); 3) передаёт токен во вкладку программы.
-  const code=`(()=>{const A=${JSON.stringify(APP_URL)},O=${JSON.stringify(location.origin)},V='3',RL=A+'api/relay/';`
+  // На странице Kundoluk: 1) берёт действующий токен (iss: MONKundoluk);
+  // 2) ставит «мост»: выполняет запросы программы к /api/journal/* (только эти пути) строго под тем
+  //    аккаунтом, под которым вошла программа; 3) передаёт токен во вкладку программы.
+  // Мост динамический: выключается сам при выходе из программы, смене аккаунта или выходе на сайте.
+  const code=`(()=>{const A=${JSON.stringify(APP_URL)},O=${JSON.stringify(location.origin)},V='4',RL=A+'api/relay/';`
   +`if(location.hostname!=='kundoluk.edu.gov.kg'){alert('Нажмите эту закладку на сайте kundoluk.edu.gov.kg');return}`
-  +`const R=/eyJ[\\w-]+\\.eyJ[\\w-]+\\.[\\w-]+/g;`
+  +`const R=/eyJ[\\w-]+\\.eyJ[\\w-]+\\.[\\w-]+/g,pl=t=>{try{return JSON.parse(atob(t.split('.')[1].replace(/-/g,'+').replace(/_/g,'/')))}catch(e){return{}}},sub=t=>String(pl(t).sub||pl(t).nameid||'');`
   +`const all=()=>{const f=[];const sc=s=>{try{for(let i=0;i<s.length;i++)(String(s.getItem(s.key(i))).match(R)||[]).forEach(t=>f.push(t))}catch(e){}};`
   +`sc(localStorage);sc(sessionStorage);(document.cookie.match(R)||[]).forEach(t=>f.push(t));`
-  +`return [...new Set(f)].map(t=>{try{return{t,p:JSON.parse(atob(t.split('.')[1].replace(/-/g,'+').replace(/_/g,'/')))}}catch(e){return null}})`
-  +`.filter(x=>x&&x.p.exp*1000>Date.now()&&/kundoluk/i.test(x.p.iss||'')).sort((a,b)=>b.p.exp-a.p.exp).map(x=>x.t)};const find=()=>all()[0]||null;`
-  +`const t=find();if(!t){alert('Токен не найден. Войдите на сайте Kundoluk, обновите страницу (F5) и нажмите закладку ещё раз.');return}`
+  +`return [...new Set(f)].map(t=>({t,p:pl(t)})).filter(x=>x.p.exp*1000>Date.now()&&/kundoluk/i.test(x.p.iss||'')).sort((a,b)=>b.p.exp-a.p.exp).map(x=>x.t)};`
+  +`const forSub=tk=>{const s=sub(tk);return all().find(x=>sub(x)===s)||null};`
+  +`const t=all()[0];if(!t){alert('Токен не найден. Войдите на сайте Kundoluk, обновите страницу (F5) и нажмите закладку ещё раз.');return}`
   +`const ok=p=>/^\\/(journal\\/[A-Za-z]+|account\\/refreshsession)$/.test(String(p));`
   +`const exec=async(m,tk)=>{if(!ok(m.path))return{status:403,text:'{"resultMessage":"Мост: путь запрещён"}'};`
-  +`try{const r=await fetch('/api'+m.path,{method:m.method==='GET'?'GET':'POST',headers:{'Content-Type':'application/json',Accept:'application/json',CurrentLanguage:'ru',Authorization:'Bearer '+(find()||tk)},body:m.method==='GET'?undefined:m.body});`
+  +`const use=forSub(tk);if(!use)return{status:401,text:'{"resultMessage":"В Kundoluk сейчас другой аккаунт или выход — нажмите «⚡» ещё раз"}'};`
+  +`try{const r=await fetch('/api'+m.path,{method:m.method==='GET'?'GET':'POST',headers:{'Content-Type':'application/json',Accept:'application/json',CurrentLanguage:'ru',Authorization:'Bearer '+use},body:m.method==='GET'?undefined:m.body});`
   +`return{status:r.status,text:await r.text()}}catch(err){return{status:0,text:String(err)}}};`
-  +`if(!window.__kdBridge){window.__kdBridge=1;addEventListener('message',async e=>{if(e.origin!==O)return;const m=e.data;if(!m||!m.kdrpc)return;`
-  +`const back=x=>e.source.postMessage(Object.assign({kdrpc:m.kdrpc},x),O);if(m.ping){back({status:200,text:'pong'});return}back(await exec(m,m.token))})}`
+  +`const K=window.__kd=window.__kd||{ch:{},on:null};`
+  +`const plq=()=>{let d=document.getElementById('kdBridgeBadge');const n=Object.keys(K.ch).length+(K.on?1:0);if(!n){if(d)d.remove();return}`
+  +`if(!d){d=document.createElement('div');d.id='kdBridgeBadge';d.style.cssText='position:fixed;z-index:2147483647;right:12px;bottom:12px;background:#0f766e;color:#fff;padding:8px 12px;border-radius:10px;font:13px system-ui;box-shadow:0 4px 14px rgba(0,0,0,.25)';document.body.appendChild(d)}`
+  +`d.textContent='⚡ Мост к «Темам и оценкам» включён — не закрывайте эту вкладку'};`
+  +`if(!K.on){K.on=async e=>{if(e.origin!==O)return;const m=e.data;if(!m)return;`
+  +`if(m.kdstop){removeEventListener('message',K.on);K.on=null;plq();return}if(!m.kdrpc)return;`
+  +`const back=x=>e.source.postMessage(Object.assign({kdrpc:m.kdrpc},x),O);if(m.ping){back({status:200,text:'pong'});return}back(await exec(m,m.token))};addEventListener('message',K.on)}`
   +`const sha=async x=>[...new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(x)))].map(b=>b.toString(16).padStart(2,'0')).join('');`
-  +`window.__kdCh=window.__kdCh||{};const loop=async(ch,tk)=>{if(window.__kdCh[ch])return;window.__kdCh[ch]=1;for(;;){try{`
-  +`const r=await fetch(RL+'poll',{method:'POST',body:JSON.stringify({ch})});const j=await r.json();`
+  +`const loop=async(ch,tk)=>{if(K.ch[ch])return;K.ch[ch]=1;plq();let fresh=true;`
+  +`while(K.ch[ch]){if(!forSub(tk))break;try{const r=await fetch(RL+'poll',{method:'POST',body:JSON.stringify({ch,fresh})});fresh=false;const j=await r.json();if(j.closed)break;`
   +`(j.jobs||[]).forEach(async x=>{const res=await exec(x,tk);fetch(RL+'result',{method:'POST',body:JSON.stringify({ch,id:x.id,status:res.status,text:res.text})})})`
-  +`}catch(e){await new Promise(r=>setTimeout(r,3000))}}};`
-  +`all().slice(0,3).forEach(tk=>sha(tk).then(ch=>loop(ch,tk)).catch(()=>{}));`
-  +`if(!document.getElementById('kdBridgeBadge')){const d=document.createElement('div');d.id='kdBridgeBadge';d.textContent='⚡ Мост к «Темам и оценкам» включён — не закрывайте и не обновляйте эту вкладку';`
-  +`d.style.cssText='position:fixed;z-index:2147483647;right:12px;bottom:12px;background:#0f766e;color:#fff;padding:8px 12px;border-radius:10px;font:13px system-ui;box-shadow:0 4px 14px rgba(0,0,0,.25)';document.body.appendChild(d)}`
+  +`}catch(e){await new Promise(r=>setTimeout(r,3000))}}delete K.ch[ch];plq()};`
+  +`all().slice(0,3).forEach(tk=>sha(tk).then(ch=>loop(ch,tk)).catch(()=>{}));plq();`
   +`const msg={kundolukToken:t,bridge:true,v:V};let sent=false;`
   +`try{if(window.opener&&!window.opener.closed){window.opener.postMessage(msg,O);sent=true}}catch(e){}`
   +`let w=null;try{w=window.open('','kundoluk_web')}catch(e){}if(!w){if(!sent)window.open(A+'#kd_token='+encodeURIComponent(t)+'&bridge=1&v='+V,'_blank');return}`
@@ -1177,15 +1198,24 @@ function openKundoluk(){const w=window.open(KD_ORIGIN+'/','_blank');if(w)KDB.win
 $('lOpenKd').onclick=openKundoluk;
 function bridgeHelp(retry,msg){
   if(retry)KDB.retry=retry;
-  confirmBox('Нужна вкладка Kundoluk',(msg?msg+'\n\n':'')+'Сервер программы не может напрямую обращаться к сайту Kundoluk, поэтому запросы идут через вашу вкладку:\n\n1. Откройте kundoluk.edu.gov.kg и войдите.\n2. Нажмите там закладку «⚡ Войти в темы и оценки».\n3. Не закрывайте и не обновляйте вкладку Kundoluk, пока работаете.\n\nОткрыть Kundoluk сейчас?').then(y=>{if(y)openKundoluk()})
+  confirmBox('Нужна вкладка Kundoluk',(msg?msg+'\n\n':'')+'Сервер программы не может напрямую обращаться к сайту Kundoluk, поэтому запросы идут через вашу вкладку:\n\n1. Откройте kundoluk.edu.gov.kg и войдите.\n2. Нажмите там закладку «⚡ Кундолук-мост».\n3. Не закрывайте и не обновляйте вкладку Kundoluk, пока работаете.\n\nОткрыть Kundoluk сейчас?').then(y=>{if(y)openKundoluk()})
 }
 $('bridgeBadge').onclick=()=>{if(!KDB.alive())bridgeHelp()};
+function closeBridge(){
+  const ch=sessionStorage.getItem('kd_chan');
+  if(ch)fetch('./api/relay/close',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({ch}),keepalive:true}).catch(()=>{});
+  try{if(KDB.direct())KDB.win.postMessage({kdstop:1},KD_ORIGIN)}catch{}
+  sessionStorage.removeItem('kd_chan');KDB.relayOk=false;KDB.ready=false;KDB.win=null;bridgeBadge();
+}
 async function sha256hex(x){const b=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(x));return [...new Uint8Array(b)].map(v=>v.toString(16).padStart(2,'0')).join('')}
-async function setChannel(t){try{sessionStorage.setItem('kd_chan',await sha256hex(t))}catch{}
+async function setChannel(t){try{const ch=await sha256hex(t),old=sessionStorage.getItem('kd_chan');
+    if(old&&old!==ch&&tokenSub(t)!==S.account)fetch('./api/relay/close',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({ch:old})}).catch(()=>{});
+    sessionStorage.setItem('kd_chan',ch)}catch{}
   // мост на Kundoluk подключается к серверу за секунду-две — проверяем несколько раз
   for(let i=0;i<10&&!KDB.alive();i++){if(await KDB.relayStatus())break;await new Promise(r=>setTimeout(r,1500))}}
 function acceptToken(t,source,info={}){
-  if(S.mode==='bridge'&&source&&!info.v)setTimeout(()=>toast('Закладка «⚡» устарела: удалите её и перетащите новую из окна «Войти» — в новой есть мост.',9000),400);
+  if(S.busy&&S.account&&tokenSub(t)&&tokenSub(t)!==S.account){toast('Идёт запись — другой аккаунт можно подключить после её окончания или «Стоп».',7000);return false}
+  if(S.mode==='bridge'&&source&&!(+info.v>=4))setTimeout(()=>toast('Закладка «⚡» устарела: удалите её и перетащите новую из окна «Войти» — в новой есть мост.',9000),400);
   setChannel(t);
   const exp=tokenExp(t);
   let iss='';try{iss=JSON.parse(atob(t.split('.')[1].replace(/-/g,'+').replace(/_/g,'/'))).iss||''}catch{}
@@ -1226,6 +1256,7 @@ function handOff(t){
 // ------------------------------------------------------------ keep alive + start
 setInterval(async()=>{if(loggedIn()&&!S.busy){try{await api('/api/refresh',{method:'POST',json:{}})}catch(e){if(e instanceof AuthError){status('Сессия истекла — нажмите закладку «⚡» на сайте Kundoluk');showLogin()}}}updateSession()},10*60*1000);
 window.addEventListener('beforeunload',e=>{if(S.busy){e.preventDefault();e.returnValue=''}});
+S.account=tokenSub(S.token);
 renderTiles();updateSession();
 if(LS.get('kd_tab','topics')==='marks')setTab('marks');
 (async()=>{
@@ -1247,7 +1278,7 @@ if(LS.get('kd_tab','topics')==='marks')setTab('marks');
     if(acceptToken(fromHash,'Kundoluk',{v:hashV}))return;
   }
   if(loggedIn())loadCatalog();else{
-    const c=LS.get('kd_sched',null);showLogin(loadCatalog);
+    const c=LS.get(K('kd_sched'),null);showLogin(loadCatalog);
     if(c)status('Войдите — расписание обновится автоматически');
   }
 })();
