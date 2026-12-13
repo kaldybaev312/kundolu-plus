@@ -8,7 +8,11 @@ import { ApiError, AuthRequired, HttpClient } from './http.js';
 /** exp из JWT (подпись не проверяется — только для расчёта времени). */
 export function tokenExpiry(token) {
   try {
-    const payload = JSON.parse(Buffer.from(String(token).split('.')[1], 'base64url').toString('utf8'));
+    // Работает и в Node, и в браузере (без Buffer)
+    let b64 = String(token).split('.')[1].replace(/-/g, '+').replace(/_/g, '/');
+    b64 += '='.repeat((4 - (b64.length % 4)) % 4);
+    const bytes = Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
+    const payload = JSON.parse(new TextDecoder().decode(bytes));
     const exp = Number(payload.exp);
     return Number.isFinite(exp) ? new Date(Math.trunc(exp) * 1000) : null;
   } catch {

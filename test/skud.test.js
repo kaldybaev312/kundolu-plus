@@ -79,3 +79,14 @@ test('proxy refuses: no login, fake token, no key, wrong key', async () => {
   assert.equal(bad.status, 502);
   assert.match((await bad.json()).error, /PL3_KEY/);
 });
+
+test('tokenGuard: server cannot reach Kundoluk → SKUD_PASSWORD instead', async () => {
+  const { tokenGuard, SkudError } = await import('../src/skud.js');
+  const { NetworkError } = await import('../src/http.js');
+  const api = { editWindow: async () => { throw new NetworkError('нет связи'); } };
+  const s = { token: jwt() };
+  const req = (p) => ({ get: (h) => (h === 'x-skud-pass' ? p : '') });
+  await assert.rejects(tokenGuard({ password: '' })(s, api, req('')), (e) => e instanceof SkudError && e.status === 503);
+  await assert.rejects(tokenGuard({ password: 'pw' })(s, api, req('bad')), (e) => e.code === 'skud_password' && e.status === 401);
+  await tokenGuard({ password: 'pw' })(s, api, req('pw'));
+});

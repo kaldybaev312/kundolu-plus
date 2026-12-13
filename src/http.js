@@ -77,8 +77,8 @@ export class HttpClient {
         signal: AbortSignal.timeout(HTTP_TIMEOUT_MS),
       });
       text = await response.text();
-    } catch {
-      throw new NetworkError('Нет связи с сайтом Э-Күндөлүк. Проверьте интернет.');
+    } catch (e) {
+      throw new NetworkError(e?.kdMessage || 'Нет связи с сайтом Э-Күндөлүк. Проверьте интернет.');
     }
     this.rememberCookies(response);
     if (response.status === 401) {

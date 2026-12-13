@@ -14,3 +14,5 @@ services:
         value: https://pl3service.onrender.com
       - key: PL3_KEY
         sync: false
+      - key: SKUD_PASSWORD
+        sync: false

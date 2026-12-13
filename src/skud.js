@@ -1,6 +1,6 @@
 // Посещаемость из СКУД (pl3service) — подсказки «Н» в таблице оценок.
 // Н никогда не ставится сама: программа только предлагает, учитель одобряет, затем «Записать».
-import { createHash } from 'node:crypto';
+import { createHash, timingSafeEqual } from 'node:crypto';
 import { normName } from './marks.js';
 
 export const DEFAULT_PL3_URL = 'https://pl3service.onrender.com';
@@ -87,14 +87,26 @@ export function skudCells(students, columns, attendance) {
   return { cells, unmatched, skudOnly, group: attendance.group };
 }
 
-/** Проверить, что токен настоящий (сайт Kundoluk его принимает) — данные СКУД не отдаются по поддельному JWT. */
-export function tokenGuard({ ttlMs = 10 * 60_000 } = {}) {
+/**
+ * Проверить, что токен настоящий (сайт Kundoluk его принимает) — данные СКУД не отдаются по поддельному JWT.
+ * Если сервер до Kundoluk не достаёт (Render за границей), вместо этого нужен пароль SKUD_PASSWORD
+ * (заголовок X-Skud-Pass).
+ */
+export function tokenGuard({ ttlMs = 10 * 60_000, password = process.env.SKUD_PASSWORD || '' } = {}) {
   const ok = new Map();
-  return async (session, api) => {
+  const same = (a, b) => { const x = createHash('sha256').update(String(a)).digest(), y = createHash('sha256').update(String(b)).digest(); return timingSafeEqual(x, y); };
+  return async (session, api, req) => {
     const h = createHash('sha256').update(session.token).digest('hex');
     const until = ok.get(h);
     if (until && until > Date.now()) return;
-    await api.editWindow(); // AuthRequired / ApiError, если сайт не принял токен
+    try {
+      await api.editWindow(); // AuthRequired / ApiError, если сайт не принял токен
+    } catch (e) {
+      if (e?.name !== 'NetworkError') throw e;
+      const given = req?.get?.('x-skud-pass') || '';
+      if (!password) throw new SkudError('Сервер не достаёт до сайта Kundoluk, чтобы проверить вход. Задайте на Render переменную SKUD_PASSWORD — тогда СКУД будет открываться по паролю.', 503);
+      if (!given || !same(given, password)) throw Object.assign(new SkudError('Нужен пароль СКУД', 401), { code: 'skud_password' });
+    }
     ok.set(h, Date.now() + ttlMs);
     if (ok.size > 500) for (const [k, v] of ok) if (v < Date.now()) ok.delete(k);
   };

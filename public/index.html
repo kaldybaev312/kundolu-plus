@@ -141,6 +141,8 @@ details#lPwd summary{cursor:pointer;color:var(--primary);font-weight:500}
 #skList label{display:flex;gap:8px;align-items:flex-start;padding:6px 9px;border-bottom:1px solid #eef1f5;cursor:pointer}
 #skList .dt{background:#f8fafc;font-weight:600;padding:6px 9px;border-bottom:1px solid #eef1f5}
 #skList small{color:var(--muted)}
+.bridge{font-size:12px;padding:3px 9px;border-radius:999px;border:1px solid rgba(255,255,255,.4)}
+.bridge.on{background:rgba(16,185,129,.25)}.bridge.off{background:rgba(245,158,11,.35);cursor:pointer}
 @media (max-width:980px){
   html,body{height:auto}
   .tablewrap{min-height:55vh}
@@ -158,6 +160,7 @@ details#lPwd summary{cursor:pointer;color:var(--primary);font-weight:500}
 <header>
   <h1>Э-Күндөлүк</h1><span class="sub">темы и домашние задания из Excel · веб</span>
   <span class="grow"></span>
+  <span class="bridge hide" id="bridgeBadge" title="Запросы к журналу идут через вашу вкладку kundoluk.edu.gov.kg"></span>
   <span class="sess" id="sess">Вход не выполнен</span>
   <button class="btn hdr" id="bAccount">Войти</button>
 </header>
@@ -384,9 +387,55 @@ function updateSession(){
   $('bAccount').textContent=loggedIn()?'Выйти':'Войти';
 }
 class AuthError extends Error{}
+// ------------------------------------------------------------ «мост»: если сервер не достаёт до Kundoluk
+// (сайт не пускает зарубежные серверы), запросы к журналу идут из этой страницы через вкладку Kundoluk.
+const KD_ORIGIN='https://kundoluk.edu.gov.kg';
+class BridgeError extends Error{}
+const KDB={win:null,ready:false,seq:0,pending:new Map(),engine:null,
+  attach(win){if(win&&win!==window){this.win=win;this.ready=true;bridgeBadge()}},
+  alive(){try{return !!this.win&&!this.win.closed&&this.ready}catch{return false}},
+  async rpc(path,init){
+    if(this.alive()&&Date.now()-(this.lastOk||0)>15000){            // давно не общались — быстро проверим, жив ли мост
+      try{await this.send({ping:1},3000)}catch(e){this.ready=false;bridgeBadge();throw Object.assign(new Error('bridge'),{kdMessage:'Вкладка Kundoluk не отвечает (её закрыли или обновили). Нажмите там закладку «⚡» ещё раз.'})}
+    }
+    const m=await this.send({path,method:init.method||'POST',body:init.body??null,token:S.token},60000);this.lastOk=Date.now();return m;
+  },
+  send(payload,ms){
+    return new Promise((resolve,reject)=>{
+      if(!this.alive())return reject(Object.assign(new Error('bridge'),{kdMessage:'Нет связи с вкладкой Kundoluk: откройте kundoluk.edu.gov.kg и нажмите закладку «⚡»'}));
+      const id='r'+(++this.seq)+Math.random().toString(36).slice(2,6);
+      const t=setTimeout(()=>{this.pending.delete(id);this.ready=false;bridgeBadge();
+        reject(Object.assign(new Error('timeout'),{kdMessage:'Вкладка Kundoluk не отвечает (её закрыли или обновили). Нажмите там закладку «⚡» ещё раз.'}))},ms);
+      this.pending.set(id,{resolve,reject,t});
+      try{this.win.postMessage({kdrpc:id,...payload},KD_ORIGIN)}catch(e){clearTimeout(t);this.pending.delete(id);reject(Object.assign(e,{kdMessage:'Нет связи с вкладкой Kundoluk'}))}
+    });
+  },
+  // fetch для HttpClient движка: url = https://kundoluk.edu.gov.kg/api/<path>
+  fetch:(url,init={})=>KDB.rpc(String(url).replace(/^https:\/\/kundoluk\.edu\.gov\.kg\/api/,''),init)
+    .then(m=>new Response(m.text??'',{status:m.status||502})),
+};
+async function engine(){
+  if(!KDB.engine){const m=await import(new URL('src/browser.js',location.href).href);KDB.engine=m.createEngine({getToken:()=>S.token,fetch:KDB.fetch})}
+  return KDB.engine;
+}
+function bridgeBadge(){const b=$('bridgeBadge');if(!b)return;b.classList.toggle('hide',S.mode!=='bridge');
+  const on=KDB.alive();b.textContent=on?'мост ✓':'мост: нажмите ⚡ на Kundoluk';b.className='bridge '+(on?'on':'off')+(S.mode!=='bridge'?' hide':'')}
 async function api(path,{method='GET',json,form}={}){
+  if(S.mode==='bridge'&&!form){
+    const [p,qs]=path.replace(/^\/api/,'').split('?');
+    const eng=await engine();
+    if(eng.handles(method,p)){
+      const r=await eng.call(method,p,{body:json||{},query:Object.fromEntries(new URLSearchParams(qs||''))});
+      const data=r.data||{};
+      if(data.token&&data.token!==S.token)setToken(data.token,(tokenExp(data.token)||'').toString());
+      if(r.status===401&&data.auth){setToken('',null);throw new AuthError(data.error||'Требуется вход')}
+      if(r.status>=400){if(/вкладк[аеи] Kundoluk|закладку «⚡»/.test(data.error||''))throw new BridgeError(data.error);throw new Error(data.error||`Ошибка (${r.status})`)}
+      return data;
+    }
+  }
   const headers={};
   if(S.token)headers.Authorization='Bearer '+S.token;
+  if(path.startsWith('/api/skud/')&&LS.get('kd_skudpass',''))headers['X-Skud-Pass']=LS.get('kd_skudpass','');
   let body;
   if(json!==undefined){headers['Content-Type']='application/json';body=JSON.stringify(json)}
   if(form)body=form;
@@ -395,6 +444,10 @@ async function api(path,{method='GET',json,form}={}){
   let data={};try{data=await r.json()}catch{}
   if(data.token&&data.token!==S.token)setToken(data.token,(tokenExp(data.token)||'').toString());
   if(r.status===401&&data.auth){setToken('',null);throw new AuthError(data.error||'Требуется вход')}
+  if(data.code==='skud_password'){
+    const pass=prompt((LS.get('kd_skudpass','')?'Пароль СКУД не подошёл.\n\n':'')+'Сервер не может проверить вход через сайт Kundoluk, поэтому для данных СКУД нужен пароль (SKUD_PASSWORD на Render).\nВведите пароль СКУД:');
+    if(pass){LS.set('kd_skudpass',pass);return api(path,{method,json,form})}
+  }
   if(!r.ok)throw new Error(data.error||`Ошибка сервера (${r.status})`);
   return data;
 }
@@ -410,6 +463,7 @@ async function run(text,fn,retry){
   try{return await fn()}
   catch(e){
     if(e instanceof AuthError){status('Требуется вход');showLogin(retry);return}
+    if(e instanceof BridgeError){status('Нужна вкладка Kundoluk');bridgeHelp(retry,e.message);return}
     status('Ошибка: '+e.message);await confirmBox('Ошибка',e.message,false);
   }finally{setBusy(false)}
 }
@@ -1055,28 +1109,40 @@ $('skOk').onclick=()=>{
 };
 
 // ------------------------------------------------------------ быстрый вход: закладка на сайте Kundoluk
-const KD_ORIGIN='https://kundoluk.edu.gov.kg';
 const APP_URL=location.origin+location.pathname;
 window.name='kundoluk_web';   // по этому имени закладка находит уже открытую вкладку программы
 function bookmarklet(){
-  // Работает на странице Kundoluk: ищет действующий токен (iss: MONKundoluk) в памяти сайта
-  // и передаёт его только в вкладку этой программы — через postMessage или #kd_token в адресе.
+  // Работает на странице Kundoluk: 1) находит действующий токен (iss: MONKundoluk);
+  // 2) ставит «мост» — эта вкладка выполняет запросы программы к /api/journal/* от вашего имени
+  //    (только для адреса программы и только эти пути); 3) передаёт токен во вкладку программы.
   const code=`(()=>{const A=${JSON.stringify(APP_URL)},O=${JSON.stringify(location.origin)};`
   +`if(location.hostname!=='kundoluk.edu.gov.kg'){alert('Нажмите эту закладку на сайте kundoluk.edu.gov.kg');return}`
-  +`const R=/eyJ[\\w-]+\\.eyJ[\\w-]+\\.[\\w-]+/g,f=[];`
-  +`const sc=s=>{try{for(let i=0;i<s.length;i++)(String(s.getItem(s.key(i))).match(R)||[]).forEach(t=>f.push(t))}catch(e){}};`
+  +`const R=/eyJ[\\w-]+\\.eyJ[\\w-]+\\.[\\w-]+/g;`
+  +`const find=()=>{const f=[];const sc=s=>{try{for(let i=0;i<s.length;i++)(String(s.getItem(s.key(i))).match(R)||[]).forEach(t=>f.push(t))}catch(e){}};`
   +`sc(localStorage);sc(sessionStorage);(document.cookie.match(R)||[]).forEach(t=>f.push(t));`
   +`const ok=f.map(t=>{try{return{t,p:JSON.parse(atob(t.split('.')[1].replace(/-/g,'+').replace(/_/g,'/')))}}catch(e){return null}})`
-  +`.filter(x=>x&&x.p.exp*1000>Date.now()&&/kundoluk/i.test(x.p.iss||'')).sort((a,b)=>b.p.exp-a.p.exp);`
-  +`if(!ok.length){alert('Токен не найден. Войдите на сайте Kundoluk, обновите страницу (F5) и нажмите закладку ещё раз.');return}`
-  +`const t=ok[0].t,w=window.open('','kundoluk_web');if(!w){alert('Браузер заблокировал окно — разрешите всплывающие окна для kundoluk.edu.gov.kg');return}`
+  +`.filter(x=>x&&x.p.exp*1000>Date.now()&&/kundoluk/i.test(x.p.iss||'')).sort((a,b)=>b.p.exp-a.p.exp);return ok.length?ok[0].t:null};`
+  +`const t=find();if(!t){alert('Токен не найден. Войдите на сайте Kundoluk, обновите страницу (F5) и нажмите закладку ещё раз.');return}`
+  +`if(!window.__kdBridge){window.__kdBridge=1;addEventListener('message',async e=>{if(e.origin!==O)return;const m=e.data;if(!m||!m.kdrpc)return;`
+  +`const back=x=>e.source.postMessage(Object.assign({kdrpc:m.kdrpc},x),O);if(m.ping){back({status:200,text:'pong'});return}`
+  +`if(!/^\\/(journal\\/[A-Za-z]+|account\\/refreshsession)$/.test(String(m.path))){back({status:403,text:'{"resultMessage":"Мост: путь запрещён"}'});return}`
+  +`try{const r=await fetch('/api'+m.path,{method:m.method==='GET'?'GET':'POST',headers:{'Content-Type':'application/json',Accept:'application/json',CurrentLanguage:'ru',Authorization:'Bearer '+(find()||m.token)},body:m.method==='GET'?undefined:m.body});`
+  +`back({status:r.status,text:await r.text()})}catch(err){back({status:0,text:String(err)})}})}`
+  +`const msg={kundolukToken:t,bridge:true};let sent=false;`
+  +`try{if(window.opener&&!window.opener.closed){window.opener.postMessage(msg,O);sent=true}}catch(e){}`
+  +`const w=window.open('','kundoluk_web');if(!w){if(!sent)alert('Браузер заблокировал окно — разрешите всплывающие окна для kundoluk.edu.gov.kg');return}`
   +`let blank=false;try{blank=w.location.href==='about:blank'}catch(e){}`
-  +`if(blank)w.location.href=A+'#kd_token='+encodeURIComponent(t);else{w.postMessage({kundolukToken:t},O);w.focus()}})()`;
+  +`if(blank)w.location.href=A+'#kd_token='+encodeURIComponent(t)+'&bridge=1';else{w.postMessage(msg,O);w.focus()}})()`;
   return 'javascript:'+encodeURIComponent(code);
 }
 $('bmLink').href=bookmarklet();
 $('bmLink').onclick=e=>{e.preventDefault();toast('Эту кнопку нужно перетащить на панель закладок, а нажимать — на сайте Kundoluk.\nНет панели? Ctrl+Shift+B (Chrome) или ⌘⇧B (Safari).',7000)};
-$('lOpenKd').onclick=()=>window.open(KD_ORIGIN+'/','_blank','noopener');
+function openKundoluk(){const w=window.open(KD_ORIGIN+'/','_blank');if(w)KDB.win=w}
+$('lOpenKd').onclick=openKundoluk;
+function bridgeHelp(retry,msg){
+  confirmBox('Нужна вкладка Kundoluk',(msg?msg+'\n\n':'')+'Сервер программы не может напрямую обращаться к сайту Kundoluk, поэтому запросы идут через вашу вкладку:\n\n1. Откройте kundoluk.edu.gov.kg и войдите.\n2. Нажмите там закладку «⚡ Войти в темы и оценки».\n3. Не закрывайте и не обновляйте вкладку Kundoluk, пока работаете.\n\nОткрыть Kundoluk сейчас?').then(y=>{if(y)openKundoluk();KDB.retry=retry})
+}
+$('bridgeBadge').onclick=()=>{if(!KDB.alive())bridgeHelp()};
 function acceptToken(t,source){
   const exp=tokenExp(t);
   let iss='';try{iss=JSON.parse(atob(t.split('.')[1].replace(/-/g,'+').replace(/_/g,'/'))).iss||''}catch{}
@@ -1092,9 +1158,13 @@ function acceptToken(t,source){
 }
 window.addEventListener('message',e=>{
   if(e.origin!==KD_ORIGIN)return;                          // принимаем только с сайта Kundoluk
+  const d=e.data||{};
+  if(d.kdrpc){const p=KDB.pending.get(d.kdrpc);if(p){clearTimeout(p.t);KDB.pending.delete(d.kdrpc);p.resolve(d)}return}
+  if(d.bridge&&e.source){const had=KDB.alive();KDB.attach(e.source);KDB.lastOk=Date.now();if(!had&&KDB.retry){const r=KDB.retry;KDB.retry=null;setTimeout(r,0)}}
   const t=e.data&&e.data.kundolukToken;if(typeof t==='string')acceptToken(t,'Kundoluk');
 });
 const fromHash=new URLSearchParams(location.hash.slice(1)).get('kd_token');
+const hashBridge=new URLSearchParams(location.hash.slice(1)).get('bridge')==='1';
 if(fromHash)history.replaceState(null,'',location.pathname+location.search);  // токен не остаётся в адресе
 // Вкладки программы одного адреса передают токен друг другу: открытая раньше вкладка
 // (с несохранёнными оценками) входит сама, а новая вкладка от закладки закрывается.
@@ -1115,9 +1185,12 @@ window.addEventListener('beforeunload',e=>{if(S.busy){e.preventDefault();e.retur
 renderTiles();updateSession();
 if(LS.get('kd_tab','topics')==='marks')setTab('marks');
 (async()=>{
+  try{const h=await (await fetch('./api/health')).json();S.mode=h.kundoluk==='blocked'?'bridge':'server'}catch{S.mode='server'}
+  if(S.mode==='bridge'&&hashBridge&&window.opener)KDB.attach(window.opener);
+  bridgeBadge();
   skInit();
   if(fromHash){
-    if(await handOff(fromHash)){
+    if(!(S.mode==='bridge'&&KDB.alive())&&await handOff(fromHash)){
       document.body.innerHTML='<div style="margin:18vh auto;max-width:420px;text-align:center;font:16px system-ui;color:#134e4a">'
         +'<h2>✓ Вход выполнен</h2><p>Токен передан в уже открытую вкладку программы — перейдите в неё.</p><p style="color:#6b7280">Эту вкладку можно закрыть.</p></div>';
       window.close();return;

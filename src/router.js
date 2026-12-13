@@ -5,33 +5,31 @@ import path from 'node:path';
 import express from 'express';
 import multer from 'multer';
 
-import { APP_VERSION, MAX_EXCEL_BYTES } from './config.js';
+import { APP_VERSION, MAX_EXCEL_BYTES, SITE } from './config.js';
 import { isIsoDate, todayLocal } from './dates.js';
 import { ApiError, AuthRequired, NetworkError } from './http.js';
 import { Session, tokenExpiry } from './auth.js';
 import { JournalApi } from './journal.js';
-import { content, lessonCmp, parseKey } from './models.js';
-import { buildCatalog, storedRow, weeksPlan } from './schedule.js';
 import * as excel from './excel.js';
-import { loadState } from './journalState.js';
-import { autoOffset, buildPlan } from './mapping.js';
-import { processLesson, RowConflict } from './filler.js';
 import { Pl3Client, SkudError, skudCells, tokenGuard } from './skud.js';
-import { autoMarks, loadRange, pickSlots, matchPasted, parseMarkInput, planMarks, writeMarks } from './marks.js';
+import { BadRequest, expires, handlers, JOURNAL } from './service.js';
 
-export const PUBLIC_DIR = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'public');
-
-class BadRequest extends Error {}
-
-const expires = (t) => tokenExpiry(t)?.toISOString() ?? null;
-
-function lessonIn(d) {
-  if (!d || typeof d !== 'object' || !isIsoDate(d.day)) throw new BadRequest('Неверные данные урока');
-  try { parseKey(d.k); } catch { throw new BadRequest('Неверные данные урока'); }
-  return { k: String(d.k), day: d.day, n: parseInt(d.n, 10) || 0, id: d.id ? String(d.id) : null, g: d.g ? String(d.g) : '' };
+/** Проверка (с кэшем на 10 минут), отвечает ли сайт Kundoluk этому серверу. 'ok' | 'blocked'. */
+export function reachability(f = globalThis.fetch, ttlMs = 10 * 60_000) {
+  if (process.env.KUNDOLUK_MODE === 'bridge') return async () => 'blocked';
+  if (process.env.KUNDOLUK_MODE === 'server') return async () => 'ok';
+  let cached = null, at = 0, pending = null;
+  return async () => {
+    if (cached && Date.now() - at < ttlMs) return cached;
+    pending ||= f(SITE + '/', { method: 'GET', signal: AbortSignal.timeout(6000) })
+      .then(() => 'ok', () => 'blocked')
+      .then((v) => { cached = v; at = Date.now(); pending = null; return v; });
+    return pending;
+  };
 }
-const contentIn = (d) => content(d?.topic, d?.task);
-const rowsIn = (list) => (Array.isArray(list) ? list : []).map((r) => ({ number: parseInt(r.number, 10), ...contentIn(r) }));
+
+export const SRC_DIR = path.join(path.dirname(fileURLToPath(import.meta.url)));
+export const PUBLIC_DIR = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'public');
 
 const wrap = (fn) => (req, res, next) => Promise.resolve(fn(req, res, next)).catch(next);
 
@@ -46,6 +44,7 @@ export function createRouter(opts = {}) {
   const sessionOptions = opts.sessionOptions || {};
   const pl3 = opts.pl3 || new Pl3Client();
   const guard = opts.tokenGuard || tokenGuard();
+  const reach = opts.reach || reachability(sessionOptions.fetch);
   const r = express.Router();
   const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: MAX_EXCEL_BYTES, files: 1 } });
   r.use(express.json({ limit: '5mb' }));
@@ -66,7 +65,10 @@ export function createRouter(opts = {}) {
   const reply = (res, data, s) => res.json(s ? { ...data, token: s.token } : data);
 
   // ------------------------------------------------------------ вход
-  r.get('/health', (_req, res) => res.json({ ok: true, version: APP_VERSION, today: today() }));
+  // Достаёт ли сервер до сайта Kundoluk. Нет (сайт не пускает зарубежные серверы) — страница работает через «мост».
+  r.get('/health', wrap(async (_req, res) => {
+    res.json({ ok: true, version: APP_VERSION, today: today(), kundoluk: await reach() });
+  }));
 
   r.get('/captcha', wrap(async (_req, res) => {
     const s = new Session('', sessionOptions);
@@ -90,27 +92,17 @@ export function createRouter(opts = {}) {
     res.json({ token: s.token, expires: expires(s.token) });
   }));
 
-  r.post('/refresh', wrap(async (req, res) => {
-    const s = session(req);
-    await s.ensureFresh();
-    reply(res, { expires: expires(s.token) }, s);
-  }));
-
-  // ------------------------------------------------------------ расписание
-  r.get('/weeks', (_req, res) => res.json(weeksPlan(today())));
-
-  r.get('/week', wrap(async (req, res) => {
-    if (!isIsoDate(req.query.date)) throw new BadRequest('Неверная дата');
-    const [s, api] = await fresh(req);
-    const rows = await api.weekSchedule(req.query.date);
-    reply(res, { rows: rows.map(storedRow) }, s);
-  }));
-
-  r.post('/catalog', (req, res) => {
-    const rows = req.body?.rows;
-    if (!Array.isArray(rows)) throw new BadRequest('Неверные данные расписания');
-    res.json({ subjects: buildCatalog(rows) });
-  });
+  // Журнал и расчёты — общая логика с браузерным «мостом» (service.js)
+  for (const [key, fn] of Object.entries(handlers)) {
+    const [method, path] = key.split(' ');
+    r[method.toLowerCase()](path, wrap(async (req, res) => {
+      let s, api;
+      if (JOURNAL.has(key)) [s, api] = await fresh(req);
+      else if (key === 'POST /refresh') s = session(req);
+      const data = await fn({ api, session: s, body: req.body || {}, query: req.query, today: today() });
+      reply(res, data, s);
+    }));
+  }
 
   // ------------------------------------------------------------ excel
   async function workbook(req) {
@@ -134,120 +126,12 @@ export function createRouter(opts = {}) {
     res.json({ rows: excel.readRows(wb, layout, keepBlank) });
   }));
 
-  // ------------------------------------------------------------ журнал
-  r.post('/state', wrap(async (req, res) => {
-    const lessons = (req.body?.lessons || []).map(lessonIn).sort(lessonCmp);
-    const [s, api] = await fresh(req);
-    const window = await api.editWindow(today());
-    const st = await loadState(api, lessons, today());
-    reply(res, { window, ...st }, s);
-  }));
-
-  r.post('/plan', (req, res) => {
-    const b = req.body || {};
-    const rows = rowsIn(b.rows), lessons = (b.lessons || []).map(lessonIn);
-    const currents = (b.currents || []).map(contentIn), conflicts = (b.conflicts || []).map(Boolean);
-    const window = b.window;
-    if (!Array.isArray(window) || window.length !== 2 || !window.every(isIsoDate)
-      || lessons.length !== currents.length || lessons.length !== conflicts.length
-      || rows.some((x) => !Number.isInteger(x.number))) throw new BadRequest('Неверные данные плана');
-    const auto = autoOffset(rows, currents);
-    const first = b.first === null || b.first === undefined || b.first === '' ? null : parseInt(b.first, 10);
-    const offset = Number.isInteger(first) ? first : auto ?? 0;
-    res.json({ auto, offset, items: buildPlan(rows, lessons, currents, conflicts, offset, window) });
-  });
-
-  /** Записать ОДИН урок. Браузер идёт по пакету сам — поэтому работают прогресс и «Стоп». */
-  r.post('/write', wrap(async (req, res) => {
-    const b = req.body || {};
-    const lesson = lessonIn(b.lesson);
-    if (!lesson.id) throw new BadRequest('У урока нет ID — запись невозможна');
-    const siblings = (b.siblings || []).map(lessonIn).filter((l) => l.id && l.day === lesson.day);
-    const [s, api] = await fresh(req);
-    const window = await api.editWindow(today());
-    reply(res, await processLesson(api, lesson, siblings, contentIn(b.wanted), Boolean(b.replace), window), s);
-  }));
-
-  // ------------------------------------------------------------ оценки
-  r.post('/marks/grid', wrap(async (req, res) => {
-    const lesson = lessonIn(req.body?.lesson);
-    if (!lesson.id) throw new BadRequest('У урока нет ID');
-    const [s, api] = await fresh(req);
-    reply(res, await api.marksGrid(lesson), s);
-  }));
-
-  function wantedIn(list) {
-    const wanted = {};
-    for (const m of Array.isArray(list) ? list : []) {
-      if (!m?.studentId) continue;
-      try { wanted[String(m.studentId)] = parseMarkInput(m.value); } catch (e) { throw new BadRequest(e.message); }
-    }
-    return wanted;
-  }
-
-  /** Предпросмотр без записи: что будет поставлено/заменено. */
-  r.post('/marks/plan', (req, res) => {
-    const g = req.body?.grid, lesson = lessonIn(req.body?.lesson);
-    if (!g || !Array.isArray(g.students)) throw new BadRequest('Нет списка учеников');
-    res.json({ rows: planMarks(g, lesson.id, wantedIn(req.body?.marks), Boolean(req.body?.replace)) });
-  });
-
-  r.post('/marks/write', wrap(async (req, res) => {
-    const lesson = lessonIn(req.body?.lesson);
-    if (!lesson.id) throw new BadRequest('У урока нет ID — запись невозможна');
-    const wanted = wantedIn(req.body?.marks);
-    const [s, api] = await fresh(req);
-    try {
-      reply(res, await writeMarks(api, lesson, wanted, Boolean(req.body?.replace)), s);
-    } catch (e) {
-      if (e?.name === 'AuthRequired') throw e;
-      const grid = await api.marksGrid(lesson).catch(() => null);
-      reply(res, { rows: [], grid, stop: true, conflict: e instanceof RowConflict, message: e.message }, s);
-    }
-  }));
-
-  /** Все уроки периода одной таблицей (сетки сайта склеиваются). */
-  r.post('/marks/range', wrap(async (req, res) => {
-    const lessons = (req.body?.lessons || []).map(lessonIn).filter((l) => l.id);
-    if (!lessons.length) throw new BadRequest('В выбранном периоде нет уроков');
-    if (lessons.length > 400) throw new BadRequest('Слишком длинный период');
-    const [s, api] = await fresh(req);
-    reply(res, await loadRange(api, lessons), s);
-  }));
-
-  /**
-   * Подбор оценок под итоговую.
-   * students: [{id, existing: [числа], empty: сколько пустых уроков, take: сколько ставить, target}], min, roll
-   * → [{id, marks, slots (индексы среди пустых), average, final, reachable}]
-   */
-  r.post('/marks/auto', (req, res) => {
-    const b = req.body || {};
-    const min = Math.min(5, Math.max(2, parseInt(b.min, 10) || 3)), max = 5;
-    const roll = parseInt(b.roll, 10) || 0;
-    const results = (Array.isArray(b.students) ? b.students : []).map((x) => {
-      const target = parseInt(x.target, 10);
-      if (!(target >= 2 && target <= 5)) return { id: x.id, error: 'итоговая должна быть 2–5' };
-      const empty = Math.max(0, Math.min(400, parseInt(x.empty ?? x.slots, 10) || 0));
-      const take = Math.max(0, Math.min(empty, parseInt(x.take ?? empty, 10)));
-      const slots = pickSlots(empty, Number.isFinite(take) ? take : empty, x.id, roll);
-      const existing = (Array.isArray(x.existing) ? x.existing : []).map(Number);
-      return { id: x.id, slots, ...autoMarks(existing, slots.length, target,
-        { min: Math.min(min, target), max, variety: b.variety !== false, seed: x.id, roll }) };
-    });
-    res.json({ results });
-  });
-
-  r.post('/marks/match', (req, res) => {
-    const students = (req.body?.students || []).filter((x) => x?.id).map((x) => ({ id: String(x.id), name: String(x.name || '') }));
-    res.json({ rows: matchPasted(req.body?.text || '', students) });
-  });
-
   // ------------------------------------------------------------ СКУД (pl3service)
   r.get('/skud/status', (_req, res) => res.json({ enabled: pl3.enabled }));
 
   r.get('/skud/groups', wrap(async (req, res) => {
     const [s, api] = await fresh(req);
-    await guard(s, api);
+    await guard(s, api, req);
     reply(res, { groups: await pl3.groups() }, s);
   }));
 
@@ -259,7 +143,7 @@ export function createRouter(opts = {}) {
     const students = (Array.isArray(b.students) ? b.students : []).filter((x) => x?.id).map((x) => ({ id: String(x.id), name: String(x.name || '') }));
     const columns = (Array.isArray(b.columns) ? b.columns : []).filter((c) => c?.id && isIsoDate(c.day)).map((c) => ({ id: String(c.id), day: c.day, bell: String(c.bell || '') }));
     const [s, api] = await fresh(req);
-    await guard(s, api);
+    await guard(s, api, req);
     reply(res, skudCells(students, columns, await pl3.attendance(b.group, b.from, b.to)), s);
   }));
 
@@ -267,7 +151,7 @@ export function createRouter(opts = {}) {
   // eslint-disable-next-line no-unused-vars
   r.use((err, _req, res, _next) => {
     if (err instanceof AuthRequired) return res.status(401).json({ error: err.message || 'Требуется вход', auth: true });
-    if (err instanceof SkudError) return res.status(err.status).json({ error: err.message });
+    if (err instanceof SkudError) return res.status(err.status).json({ error: err.message, code: err.code });
     if (err instanceof BadRequest || err instanceof excel.ExcelError) return res.status(400).json({ error: err.message });
     if (err instanceof multer.MulterError) {
       return res.status(err.code === 'LIMIT_FILE_SIZE' ? 413 : 400)
@@ -289,6 +173,8 @@ export function createApp(opts = {}) {
   const app = express();
   app.disable('x-powered-by');
   app.use('/api', createRouter(opts));
+  // Модули для браузерного «моста» (те же проверки записи, что и на сервере)
+  app.use('/src', express.static(SRC_DIR, { index: false, setHeaders: (res) => res.set('Cache-Control', 'no-cache') }));
   app.get('/', (req, res, next) => {
     // Под префиксом нужен завершающий «/», иначе относительные пути API уйдут мимо.
     if (req.baseUrl && !req.originalUrl.split('?')[0].endsWith('/')) return res.redirect(301, req.baseUrl + '/');
