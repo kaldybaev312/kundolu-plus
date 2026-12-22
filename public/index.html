@@ -169,6 +169,7 @@ details#lPwd summary{cursor:pointer;color:var(--primary);font-weight:500}
   <span class="grow"></span>
   <span class="bridge hide" id="bridgeBadge" title="Запросы к журналу идут через вашу вкладку kundoluk.edu.gov.kg"></span>
   <span class="sess" id="sess">Вход не выполнен</span>
+  <button class="btn hdr" id="bRec" title="Записать запросы сайта Kundoluk для новых функций">🎙</button>
   <button class="btn hdr" id="bHist" title="Что записано и откат">🕘 История</button>
   <button class="btn hdr" id="bAccount">Войти</button>
 </header>
@@ -393,6 +394,25 @@ details#lPwd summary{cursor:pointer;color:var(--primary);font-weight:500}
   <div class="muted">Последние записи с этого браузера. «Вернуть» записывает в журнал то, что было до них (с проверкой).</div>
   <div class="pl" id="hList"></div>
   <div class="row" style="justify-content:flex-end;margin-top:14px"><button class="btn" id="hClose">Закрыть</button></div>
+</div></div>
+
+<!-- request recorder -->
+<div class="modal" id="mRec"><div class="dlg wide">
+  <h3>🎙 Записать запросы Kundoluk</h3>
+  <div class="muted">Нужно для новых функций: программа узнаёт, какие запросы сайт отправляет на ваши действия. Токен, пароли, ИНН и телефоны в файл не попадают. Списки обрезаются до 3 записей.</div>
+  <ol style="line-height:1.6">
+    <li>Перетащите на панель закладок: <a class="bm" id="recLink" href="#">🎙 Записать запросы</a></li>
+    <li>Откройте kundoluk.edu.gov.kg и нажмите эту закладку. Сверху справа появится панель «● Запись».</li>
+    <li>Сделайте на сайте действия, которые нужно повторить в программе (список ниже).</li>
+    <li>На панели нажмите «Скачать» и пришлите файл <code>kundoluk-zaprosy.json</code>.</li>
+  </ol>
+  <div class="pl" style="padding:8px 12px;line-height:1.55">
+    <b>Сейчас нужно:</b><br>
+    1. <b>Семестровая оценка:</b> откройте место, где ставятся итоговые или семестровые оценки, поставьте одну одному студенту, затем исправьте её и удалите.<br>
+    2. <b>Обычная оценка:</b> в журнале исправьте одну уже стоящую оценку и одну удалите (можно у того же студента, потом поставьте обратно).<br>
+    3. <b>Куратор:</b> откройте раздел, где видны оценки вашей группы по всем предметам (например «Мой класс» / «Сводная ведомость»), выберите период.
+  </div>
+  <div class="row" style="justify-content:flex-end;margin-top:14px"><button class="btn" id="recClose">Закрыть</button></div>
 </div></div>
 
 <div class="toast" id="toast"></div>
@@ -1388,6 +1408,37 @@ async function rollback(e){
   },null);
   if(S.subject&&e.subject===`${S.subject.grade} · ${S.subject.title}`){if(marks)M.grid&&marksLoad();else preview()}
 }
+
+
+// ------------------------------------------------------------ запись запросов Kundoluk (для новых функций)
+function recorderBookmarklet(){
+  const code=`(()=>{if(location.hostname!=='kundoluk.edu.gov.kg'){alert('Нажмите эту закладку на сайте kundoluk.edu.gov.kg');return}`
+  +`if(window.__kdRec){window.__kdRec.box.style.display='block';return}`
+  +`const R=window.__kdRec={list:[],on:true};`
+  +`const SECRET=/token|passw|пароль|^pin$|inn|инн|phone|телефон|snils|passport|паспорт|address|адрес/i;`
+  +`const cut=v=>{if(Array.isArray(v))return v.slice(0,3).map(cut).concat(v.length>3?['… ещё '+(v.length-3)]:[]);`
+  +`if(v&&typeof v==='object'){const o={};for(const k in v)o[k]=SECRET.test(k)?'***':cut(v[k]);return o}`
+  +`if(typeof v==='string'){if(/^(Bearer )?eyJ[\\w-]+\\.eyJ/.test(v))return'***';if(/^\\d{14}$/.test(v))return'***';return v.length>300?v.slice(0,300)+'…':v}return v};`
+  +`const parse=t=>{if(t==null||t==='')return null;try{return JSON.parse(t)}catch(e){return String(t).slice(0,300)}};`
+  +`const add=(m,u,b,st,t)=>{if(!R.on)return;u=String(u);if(!/\\/api\\//.test(u))return;let body=b;if(body instanceof FormData)body='[FormData]';`
+  +`R.list.push({at:new Date().toISOString(),page:location.pathname+location.hash,method:String(m||'GET').toUpperCase(),url:u.replace(location.origin,''),body:cut(parse(body)),status:st,response:cut(parse(t))});up()};`
+  +`const of=window.fetch;window.fetch=async function(i,o){o=o||{};const u=typeof i==='string'?i:(i&&i.url)||'';const r=await of.apply(this,arguments);`
+  +`try{r.clone().text().then(t=>add(o.method||(i&&i.method),u,o.body,r.status,t)).catch(()=>{})}catch(e){}return r};`
+  +`const X=XMLHttpRequest.prototype,oo=X.open,os=X.send;X.open=function(m,u){this.__m=m;this.__u=u;return oo.apply(this,arguments)};`
+  +`X.send=function(b){this.addEventListener('load',()=>{try{add(this.__m,this.__u,b,this.status,this.responseType&&this.responseType!=='text'?'[binary]':this.responseText)}catch(e){}});return os.apply(this,arguments)};`
+  +`const box=R.box=document.createElement('div');box.style.cssText='position:fixed;z-index:2147483647;top:10px;right:10px;background:#111827;color:#fff;padding:10px 12px;border-radius:12px;font:13px system-ui;box-shadow:0 6px 20px rgba(0,0,0,.35);min-width:230px';`
+  +`box.innerHTML='<div><b style="color:#f87171">●</b> Запись запросов: <b id="kdRecN">0</b></div><div id="kdRecL" style="opacity:.75;font-size:11px;margin:4px 0;max-width:280px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis"></div>'`
+  +`+'<button id="kdRecS" style="margin-right:6px">Скачать</button><button id="kdRecP" style="margin-right:6px">Пауза</button><button id="kdRecC">Очистить</button>';document.body.appendChild(box);`
+  +`const up=()=>{document.getElementById('kdRecN').textContent=R.list.length;const l=R.list[R.list.length-1];document.getElementById('kdRecL').textContent=l?l.method+' '+l.url:''};`
+  +`document.getElementById('kdRecS').onclick=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify({recorded:new Date().toISOString(),items:R.list},null,1)],{type:'application/json'}));a.download='kundoluk-zaprosy.json';document.body.appendChild(a);a.click();a.remove()};`
+  +`document.getElementById('kdRecP').onclick=e=>{R.on=!R.on;e.target.textContent=R.on?'Пауза':'Продолжить'};`
+  +`document.getElementById('kdRecC').onclick=()=>{R.list=[];up()}})()`;
+  return 'javascript:'+encodeURIComponent(code);
+}
+$('recLink').href=recorderBookmarklet();
+$('recLink').onclick=e=>{e.preventDefault();toast('Перетащите эту кнопку на панель закладок, а нажимайте её на сайте Kundoluk.',6000)};
+$('bRec').onclick=()=>$('mRec').classList.add('on');
+$('recClose').onclick=()=>$('mRec').classList.remove('on');
 
 // ------------------------------------------------------------ быстрый вход: закладка на сайте Kundoluk
 const APP_URL=location.origin+location.pathname;
