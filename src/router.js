@@ -15,6 +15,8 @@ import * as ktp from './ktp.js';
 import { Pl3Client, SkudError, skudCells, tokenGuard } from './skud.js';
 import { BadRequest, expires, handlers, JOURNAL } from './service.js';
 import { createRelay } from './relay.js';
+import { summaryDocx } from './summaryDocx.js';
+import fs from 'node:fs';
 
 /** Проверка (с кэшем на 10 минут), отвечает ли сайт Kundoluk этому серверу. 'ok' | 'blocked'. */
 export function reachability(f = globalThis.fetch, ttlMs = 10 * 60_000) {
@@ -31,6 +33,8 @@ export function reachability(f = globalThis.fetch, ttlMs = 10 * 60_000) {
 }
 
 export const SRC_DIR = path.join(path.dirname(fileURLToPath(import.meta.url)));
+export const TEMPLATES_DIR = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'templates');
+const SUMMARY_TEMPLATE = fs.readFileSync(path.join(TEMPLATES_DIR, 'summary.docx'));
 export const PUBLIC_DIR = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'public');
 
 const wrap = (fn) => (req, res, next) => Promise.resolve(fn(req, res, next)).catch(next);
@@ -140,6 +144,21 @@ export function createRouter(opts = {}) {
   };
 
   /** Листы/таблицы, найденные столбцы, заголовок файла (для определения предмета), сводка. */
+  // Сводная ведомость в Word: данные уже посчитаны в браузере, сервер только заполняет шаблон
+  r.post('/summary/docx', wrap(async (req, res) => {
+    const sheets = Array.isArray(req.body?.sheets) ? req.body.sheets : [];
+    if (!sheets.length || sheets.length > 24) throw new BadRequest('Нет данных для ведомости');
+    for (const sh of sheets) if (!Array.isArray(sh?.subjects) || !Array.isArray(sh?.rows)) throw new BadRequest('Неверные данные ведомости');
+    let tpl = SUMMARY_TEMPLATE;
+    if (req.body.template) { tpl = Buffer.from(String(req.body.template), 'base64'); if (tpl.length < 100) throw new BadRequest('Шаблон пустой'); }
+    let buf;
+    try { buf = await summaryDocx(tpl, sheets); } catch (e) { throw new BadRequest(e.message); }
+    const name = String(req.body.filename || 'Сводная ведомость').replace(/[\\/:*?"<>|]+/g, ' ').slice(0, 120) + '.docx';
+    res.set('Content-Type', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document');
+    res.set('Content-Disposition', `attachment; filename="summary.docx"; filename*=UTF-8''${encodeURIComponent(name)}`);
+    res.send(buf);
+  }));
+
   r.post('/excel/inspect', upload.single('file'), wrap(async (req, res) => {
     const b = await book(req);
     const layout = ktp.detectBook(b, req.body?.sheet || '');

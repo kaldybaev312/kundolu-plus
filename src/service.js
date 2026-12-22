@@ -15,6 +15,8 @@ export class BadRequest extends Error {
 }
 
 const UUIDISH = /^[0-9a-f-]{32,36}$/i;
+const yearIn = (b) => { const y = parseInt(b.educationYear, 10); if (!(y > 2000 && y < 2100)) throw new BadRequest('Неверный учебный год'); return y; };
+const idIn = (v, what) => { const s = String(v || ''); if (!UUIDISH.test(s)) throw new BadRequest('Неверный ID: ' + what); return s; };
 function semCtx(b) {
   const ctx = { gradeId: String(b.gradeId || ''), subjectId: String(b.subjectId || ''), semester: parseInt(b.semester, 10), educationYear: parseInt(b.educationYear, 10) };
   if (!UUIDISH.test(ctx.gradeId) || !UUIDISH.test(ctx.subjectId) || ![1, 2].includes(ctx.semester) || !(ctx.educationYear > 2000)) throw new BadRequest('Неверные данные семестра');
@@ -41,11 +43,23 @@ function wantedIn(list) {
 }
 
 /** Эндпоинты, которым нужен журнал Kundoluk (свежая сессия + api). */
-export const JOURNAL = new Set(['POST /semester/list', 'POST /semester/students', 'POST /semester/write', 'GET /week', 'POST /state', 'POST /write', 'POST /marks/grid', 'POST /marks/write', 'POST /marks/range']);
+export const JOURNAL = new Set(['POST /zavuch/grades', 'POST /zavuch/subjects', 'POST /zavuch/grid', 'POST /zavuch/statement', 'POST /semester/list', 'POST /semester/students', 'POST /semester/write', 'GET /week', 'POST /state', 'POST /write', 'POST /marks/grid', 'POST /marks/write', 'POST /marks/range']);
 
 /** ctx: {api, session, body, query, today} */
 export const handlers = {
   'POST /refresh': async ({ session }) => { await session.ensureFresh(); return { expires: expires(session.token) }; },
+
+  'POST /zavuch/grades': async ({ api, body, today }) => {
+    const educationYear = body.educationYear ? yearIn(body) : semesterOf(today).educationYear;
+    return { educationYear, grades: await api.zavuchGrades(educationYear) };
+  },
+  'POST /zavuch/subjects': async ({ api, body }) => api.groupSubjects(idIn(body.gradeId, 'группы'), yearIn(body)),
+  'POST /zavuch/grid': async ({ api, body }) => {
+    const semester = parseInt(body.semester, 10);
+    if (![1, 2].includes(semester)) throw new BadRequest('Неверный семестр');
+    return api.groupGrid(idIn(body.gradeId, 'группы'), idIn(body.subjectId, 'предмета'), semester, yearIn(body));
+  },
+  'POST /zavuch/statement': async ({ api, body }) => api.groupStatement(idIn(body.gradeId, 'группы'), yearIn(body)),
 
   'GET /weeks': ({ today }) => weeksPlan(today),
 

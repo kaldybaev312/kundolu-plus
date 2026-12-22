@@ -5,6 +5,7 @@ import { ApiError } from './http.js';
 import { content, parseKey } from './models.js';
 import { gridBody, parseGrid } from './marks.js';
 import { normStudents } from './semester.js';
+import { normGrades, normGrid, normStatement, normSubjects } from './zavuch.js';
 
 export const lessonDayStamp = (day) => day + LESSON_TIME_SUFFIX;
 
@@ -104,6 +105,31 @@ export class JournalApi {
   }
 
   /** Мои группы и предметы для семестровых оценок. */
+  // ---- аккаунт завуча: все группы и все оценки (только чтение)
+  async zavuchGrades(educationYear) {
+    const all = [];
+    for (let skip = 0; skip < 2000; skip += 100) {
+      const r = await this._uni(`getZavuchGradeList?educationYear=${educationYear}`, { searchOperation: 'contains', searchValue: null, skip, take: 100, userData: {} });
+      const page = normGrades(r);
+      all.push(...page);
+      const total = Number(r?.totalCount ?? r?.total);
+      if (page.length < 100 || (total && all.length >= total)) break;
+    }
+    return all;
+  }
+
+  async groupSubjects(gradeId, educationYear) {
+    return normSubjects(await this._uni('getUniSchoolJournalSubjectList', { gradeId, semester: 0, educationYear }));
+  }
+
+  async groupGrid(gradeId, subjectId, semester, educationYear) {
+    return normGrid(await this._uni('getUniSchoolJournalMarkGridSections', { gradeId, subjectId, semester, educationYear }));
+  }
+
+  async groupStatement(gradeId, educationYear) {
+    return normStatement(await this._uni('getUniSummaryMarkStatement', { gradeId, educationYear }));
+  }
+
   async semesterList({ semester, educationYear }) {
     const r = await this._uni('getMyGradeSemesterMarkList', { semester, educationYear });
     if (!r || !Array.isArray(r.items)) throw new ApiError('Неизвестный формат списка семестровых оценок');

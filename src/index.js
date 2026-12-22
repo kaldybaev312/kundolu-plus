@@ -15,3 +15,6 @@ export { autoMarks, loadRange, roundMark, spreadSlots, pickSlots, writeMarks, pl
 export { Pl3Client, lessonPresence, matchStudents, skudCells } from './skud.js';
 export * as ktp from './ktp.js';
 export { semesterOf, suggestMark, writeSemester, planSemester, SemStatus } from './semester.js';
+
+export * from './zavuch.js';
+export { summaryDocx, tableXml } from './summaryDocx.js';

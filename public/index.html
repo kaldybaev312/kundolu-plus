@@ -156,6 +156,19 @@ details#lPwd summary{cursor:pointer;color:var(--primary);font-weight:500}
 #semTable input.sm{width:52px;text-align:center;font-weight:600;font-size:15px;padding:4px;text-transform:uppercase}
 #semTable input.sm.bad{border-color:var(--danger);background:#fef2f2}
 #semSubj .it{cursor:pointer}#semSubj .it:hover{background:#f8fafc}#semSubj .it.on{background:var(--sel)}
+#zTable{width:auto;border-collapse:separate;border-spacing:0;font-size:13px}
+#zTable th,#zTable td{border-right:1px solid var(--line);border-bottom:1px solid var(--line);padding:4px 6px;text-align:center;background:#fff}
+#zTable thead th{position:sticky;top:0;z-index:2;background:#f8fafc}
+#zTable th.v{height:170px;vertical-align:bottom;padding:6px 2px;cursor:pointer}
+#zTable th.v span{writing-mode:vertical-rl;transform:rotate(180deg);display:inline-block;max-height:160px;white-space:normal;line-height:1.15;font-weight:600;font-size:12px}
+#zTable th.v:hover{background:var(--sel)}
+#zTable td.nm,#zTable th.nm{position:sticky;left:0;z-index:1;text-align:left;white-space:nowrap;min-width:230px;padding-right:14px}
+#zTable thead th.nm{z-index:3}
+#zTable td.c{min-width:30px;font-weight:600;cursor:default}
+#zTable td.m2{background:#fde2e2;color:#b91c1c}#zTable td.m3{color:#b45309}#zTable td.m4{color:#1d4ed8}#zTable td.m5{color:#15803d}
+#zTable tfoot td{background:#f8fafc;font-size:12px;font-weight:600}
+#zStats .kpis{display:flex;gap:18px;flex-wrap:wrap}#zStats .kpi b{font-size:20px;display:block}#zStats .kpi{font-size:12px;color:var(--neutral)}
+#zjBody table{border-collapse:collapse;font-size:12px}#zjBody td,#zjBody th{border:1px solid var(--line);padding:3px 5px;text-align:center}#zjBody td:nth-child(2){text-align:left;white-space:nowrap}
 @media (max-width:980px){
   html,body{height:auto}
   .tablewrap{min-height:55vh}
@@ -190,7 +203,7 @@ details#lPwd summary{cursor:pointer;color:var(--primary);font-weight:500}
   </aside>
 
   <main>
-    <nav class="tabs"><button data-tab="topics" class="on">📘 Темы и ДЗ</button><button data-tab="marks">✅ Оценки</button><button data-tab="sem">🎓 Семестр</button></nav>
+    <nav class="tabs"><button data-tab="topics" class="on">📘 Темы и ДЗ</button><button data-tab="marks">✅ Оценки</button><button data-tab="sem">🎓 Семестр</button><button data-tab="sum">📋 Ведомость</button></nav>
     <div class="tabpane" id="tabTopics">
     <section class="card">
       <div class="row">
@@ -274,6 +287,38 @@ details#lPwd summary{cursor:pointer;color:var(--primary);font-weight:500}
       </section>
       <section class="card actions"><span class="muted" style="font-size:12px">Оценки журнала подтягиваются за даты семестра. «Новая» — 2–5, курсор сам идёт вниз.</span><span class="grow"></span>
         <button class="btn accent" id="semApply">Записать</button></section>
+    </div>
+
+    <div class="tabpane hide" id="tabSum">
+      <section class="card">
+        <div class="row" style="gap:10px;flex-wrap:wrap">
+          <h2 style="margin:0">Сводная ведомость</h2>
+          <span class="muted" id="zYear" style="font-size:13px"></span>
+          <input id="zGroup" list="zGroups" placeholder="Группа — начните вводить" style="min-width:240px"><datalist id="zGroups"></datalist>
+          <label class="row" style="gap:6px;font-size:13px">Период<select id="zPeriod"></select></label>
+          <button class="btn accent" id="zLoad">⟳ Перетянуть оценки</button>
+          <span style="flex:1"></span>
+          <label class="row" style="gap:4px;font-size:13px" title="Вместо округлённой оценки показывать среднюю, например 4,3"><input type="checkbox" id="zDec"> Дробная средняя</label>
+          <label class="row" style="gap:4px;font-size:13px"><input type="checkbox" id="zHide" checked> Скрывать предметы без оценок</label>
+        </div>
+        <div class="row" style="gap:10px;margin-top:10px;flex-wrap:wrap">
+          <label class="row" style="gap:6px;font-size:13px;flex:1;min-width:240px">Специальность<input id="zProf" placeholder="например: Разработчик веб и мультимедийных приложений" style="flex:1"></label>
+          <label class="row" style="gap:6px;font-size:13px;flex:1;min-width:220px">Куратор<input id="zCur" placeholder="Ф.И.О. куратора" style="flex:1"></label>
+        </div>
+        <div class="row" style="gap:8px;margin-top:10px;flex-wrap:wrap">
+          <button class="btn accent" id="zDoc">⬇ Word за период</button>
+          <button class="btn" id="zDocAll" title="Каждый месяц семестра — на отдельной странице">⬇ Word: все месяцы семестра</button>
+          <span style="flex:1"></span>
+          <span class="muted" id="zTplName" style="font-size:12px"></span>
+          <button class="btn sm" id="zTpl">Свой шаблон…</button><button class="btn sm hide" id="zTplReset">Шаблон по умолчанию</button>
+          <input type="file" id="zTplFile" accept=".docx" class="hide">
+        </div>
+      </section>
+      <section class="card" id="zStats" style="display:none"></section>
+      <section class="card tablewrap" style="padding:0">
+        <div id="zWrap" style="overflow:auto;max-height:70vh"></div>
+        <div class="placeholder" id="zPh">Аккаунт завуча: выберите группу и период и нажмите «Перетянуть оценки». Оценки только читаются — на сайт ничего не пишется.</div>
+      </section>
     </div>
 
     <div class="tabpane hide" id="tabMarks">
@@ -424,6 +469,11 @@ details#lPwd summary{cursor:pointer;color:var(--primary);font-weight:500}
 </div></div>
 
 <!-- history -->
+<div class="modal" id="mZj"><div class="dlg wide" style="max-width:min(1200px,96vw)">
+  <h3 id="zjTitle">Журнал предмета</h3><div class="muted" id="zjInfo" style="font-size:12px;margin-bottom:8px"></div>
+  <div style="overflow:auto;max-height:65vh" id="zjBody"></div>
+  <div class="row" style="justify-content:flex-end;margin-top:10px"><button class="btn" onclick="$('mZj').classList.remove('on')">Закрыть</button></div>
+</div></div>
 <div class="modal" id="mHist"><div class="dlg wide">
   <h3>История записей</h3>
   <div class="muted">Последние записи с этого браузера. «Вернуть» записывает в журнал то, что было до них (с проверкой).</div>
@@ -913,7 +963,8 @@ $('bStop').onclick=()=>{S.cancel=true;status('Останавливаю посл�
 // ------------------------------------------------------------ tabs
 function setTab(t){
   document.querySelectorAll('.tabs button').forEach(b=>b.classList.toggle('on',b.dataset.tab===t));
-  $('tabTopics').classList.toggle('hide',t!=='topics');$('tabMarks').classList.toggle('hide',t!=='marks');$('tabSem').classList.toggle('hide',t!=='sem');
+  $('tabTopics').classList.toggle('hide',t!=='topics');$('tabMarks').classList.toggle('hide',t!=='marks');$('tabSem').classList.toggle('hide',t!=='sem');$('tabSum').classList.toggle('hide',t!=='sum');
+  if(t==='sum'&&!Z.grades&&loggedIn())zInit();
   if(t==='sem'&&!SM.list&&loggedIn())semLoadList();
   LS.set('kd_tab',t);
   if(t==='marks'&&S.subject&&!M.grid&&loggedIn())marksLoad();
@@ -1629,6 +1680,123 @@ $('semAll').onclick=async()=>{
   SM.list=null;semLoadList();
 };
 
+
+// ------------------------------------------------------------ сводная ведомость (аккаунт завуча)
+const Z={year:null,grades:null,grade:null,subjects:null,statement:null,grids:{},sum:null,mod:null,tpl:null};
+async function zMod(){if(!Z.mod)Z.mod=await import(new URL('src/zavuch.js',location.href).href);return Z.mod}
+const zKey=k=>K('kd_z_'+k);
+function zFill(){const m=Z.mod;if(!m||!Z.year)return;const cur=$('zPeriod').value;
+  const P=m.periods(Z.year);$('zPeriod').innerHTML=P.map(p=>`<option value="${p.id}">${p.kind==='month'?p.label[0].toUpperCase()+p.label.slice(1)+' '+p.id.slice(0,4):p.label[0].toUpperCase()+p.label.slice(1)}</option>`).join('');
+  const t=TODAY().slice(0,7);$('zPeriod').value=cur&&P.some(p=>p.id===cur)?cur:(P.find(p=>p.id===t)?t:P[0].id);
+  $('zYear').textContent='учебный год '+m.studyYearLabel(Z.year)}
+async function zInit(){
+  if(!loggedIn())return showLogin(zInit);
+  await zMod();
+  await run('Список групп…',async()=>{
+    const r=await api('/api/zavuch/grades',{method:'POST',json:{}});
+    Z.year=r.educationYear;Z.grades=r.grades;zFill();
+    $('zGroups').innerHTML=r.grades.map(g=>`<option value="${esc(g.name)}">`).join('');
+    const last=LS.get(zKey('last'),'');if(last&&r.grades.some(g=>g.name===last))$('zGroup').value=last;
+    status(`Групп: ${r.grades.length}. Выберите группу и период.`);
+  },zInit).catch(()=>{});
+  if(!Z.grades)$('zPh').textContent='Список групп не получен. Ведомость работает с аккаунта завуча (замдиректора) — войдите им.';
+  zTplShow();
+}
+function zGroupPick(){const v=$('zGroup').value.trim();return Z.grades?.find(g=>g.name===v)||Z.grades?.find(g=>g.name.toLowerCase().startsWith(v.toLowerCase())&&v)}
+$('zGroup').addEventListener('change',()=>{const g=zGroupPick();if(g){$('zGroup').value=g.name;zMeta(g)}});
+function zMeta(g){const m=LS.get(zKey('meta:'+g.id),null)||{};$('zProf').value=m.prof||'';$('zCur').value=m.cur||''}
+['zProf','zCur'].forEach(id=>$(id).addEventListener('change',()=>{const g=zGroupPick();if(g)LS.set(zKey('meta:'+g.id),{prof:$('zProf').value.trim(),cur:$('zCur').value.trim()})}));
+const zPeriod=()=>Z.mod.periods(Z.year).find(p=>p.id===$('zPeriod').value);
+async function zLoadSem(sem){
+  if(Z.grids[sem])return;
+  const out={},bad=[];
+  for(let i=0;i<Z.subjects.length;i++){const sb=Z.subjects[i];if(S.cancel)throw new Error('Остановлено');
+    status(`${Z.grade.name} · ${sem} семестр: ${sb.name} (${i+1} из ${Z.subjects.length})`);progress(i,Z.subjects.length);
+    try{out[sb.id]=await api('/api/zavuch/grid',{method:'POST',json:{gradeId:Z.grade.id,subjectId:sb.id,semester:sem,educationYear:Z.year}})}
+    catch(e){if(e instanceof AuthError||e instanceof BridgeError)throw e;bad.push(sb.name)}}
+  progress(1,1);Z.grids[sem]=out;if(bad.length)toast('Не прочитались предметы: '+bad.join(', '),8000);
+}
+async function zLoad(force){
+  if(!Z.grades)return zInit();
+  const g=zGroupPick();if(!g)return confirmBox('Группа','Выберите группу из списка.',false);
+  if(S.busy)return toast('Дождитесь окончания операции');
+  if(force||!Z.grade||Z.grade.id!==g.id){Z.grade=g;Z.subjects=null;Z.statement=null;Z.grids={};zMeta(g);LS.set(zKey('last'),g.name)}
+  const per=zPeriod();
+  await run('Перетягиваю оценки…',async()=>{
+    if(!Z.subjects){const r=await api('/api/zavuch/subjects',{method:'POST',json:{gradeId:g.id,educationYear:Z.year}});Z.subjects=r.subjects}
+    if(!Z.statement)Z.statement=await api('/api/zavuch/statement',{method:'POST',json:{gradeId:g.id,educationYear:Z.year}});
+    for(const s of per.semesters)await zLoadSem(s);
+    zCalc();status(`${g.name}: предметов ${Z.subjects.length}, студентов ${Z.statement.students.length}`);
+  },()=>zLoad(force));
+}
+$('zLoad').onclick=()=>zLoad(true);
+$('zPeriod').onchange=()=>{if(Z.grade&&Z.subjects)zLoad(false)};
+$('zDec').onchange=$('zHide').onchange=()=>{if(Z.sum)zCalc()};
+function zGridsFor(per){const out={};for(const sb of Z.subjects){out[sb.id]=Z.mod.mergeGrids(per.semesters.map(s=>Z.grids[s]?.[sb.id]))}return out}
+function zCalc(){
+  const per=zPeriod();
+  Z.sum=Z.mod.buildSummary(zGridsFor(per),{period:per,subjects:Z.subjects,students:Z.statement.students,statement:Z.statement,decimals:$('zDec').checked,hideEmpty:$('zHide').checked});
+  Z.sumPer=per;zRender();
+}
+const zCls=m=>m?'m'+m:'';
+function zRender(){
+  const r=Z.sum;$('zPh').classList.toggle('hide',!!r);if(!r){$('zWrap').innerHTML='';return}
+  if(!r.subjects.length){$('zWrap').innerHTML='';$('zPh').classList.remove('hide');$('zPh').textContent='За этот период оценок нет.';$('zStats').style.display='none';return}
+  const f=r.footer,pc=x=>x==null?'—':x+'%';
+  $('zStats').style.display='';
+  $('zStats').innerHTML=`<div class="kpis"><div class="kpi"><b>${r.counts.students}</b>студентов</div><div class="kpi"><b>${f.avg||'—'}</b>средний балл</div><div class="kpi"><b>${pc(f.groupSuccess)}</b>успеваемость</div><div class="kpi"><b>${pc(f.groupQuality)}</b>качество</div><div class="kpi"><b>${r.counts.excellent}</b>отличников</div><div class="kpi"><b style="color:${r.counts.failing?'var(--danger)':''}">${r.counts.failing}</b>с «2»</div><div class="kpi"><b>${f.abs}</b>пропусков (Н)</div></div>`;
+  const per=Z.sumPer;
+  $('zWrap').innerHTML=`<table id="zTable"><thead><tr><th>№</th><th class="nm">Ф.И.О.</th>${r.subjects.map((s,i)=>`<th class="v" data-s="${i}" title="${esc(s.name)} — открыть журнал"><span>${esc(s.name)}</span></th>`).join('')}<th class="v"><span>Средний балл</span></th><th class="v"><span>Пропуски</span></th></tr></thead>
+  <tbody>${r.rows.map((x,i)=>`<tr><td class="muted">${i+1}</td><td class="nm">${esc(x.name)}</td>${x.cells.map((c,j)=>`<td class="c ${zCls(c.mark)}" title="${esc(r.subjects[j].name)}${c.marks.length?': '+esc(c.marks.join(' ')):''}${c.abs?' · Н: '+c.abs:''}">${esc(c.text)}</td>`).join('')}<td class="c"><b>${esc(x.avg)}</b></td><td class="c">${x.abs||''}</td></tr>`).join('')}</tbody>
+  <tfoot><tr><td></td><td class="nm">Успеваемость, %</td>${f.success.map(x=>`<td>${x??''}</td>`).join('')}<td>${f.groupSuccess??''}</td><td></td></tr>
+  <tr><td></td><td class="nm">Качество знаний, %</td>${f.quality.map(x=>`<td>${x??''}</td>`).join('')}<td>${f.groupQuality??''}</td><td>${f.abs||''}</td></tr></tfoot></table>`;
+  $('zWrap').querySelectorAll('th[data-s]').forEach(th=>th.onclick=()=>zJournal(r.subjects[+th.dataset.s]));
+}
+function zJournal(sb){
+  const per=Z.sumPer,g=zGridsFor(per)[sb.id];if(!g)return;
+  const cols=g.columns.filter(c=>per.kind!=='month'||c.day.slice(0,7)===per.id);
+  const names=new Map(Z.statement.students.map((s,i)=>[s.id,i]));
+  const st=[...g.students].sort((a,b)=>(names.get(a.id)??999)-(names.get(b.id)??999));
+  $('zjTitle').textContent=`${Z.grade.name} · ${sb.name}`;
+  $('zjInfo').textContent=`${g.staffName||''} · уроков за период: ${cols.length}`;
+  $('zjBody').innerHTML=cols.length?`<table><thead><tr><th>№</th><th>Ф.И.О.</th>${cols.map(c=>`<th title="${esc(c.bell)}">${fmtDay(c.day).slice(0,5)}</th>`).join('')}</tr></thead><tbody>${st.map((s,i)=>`<tr><td>${i+1}</td><td>${esc(s.name)}</td>${cols.map(c=>{const v=(s.marks[c.id]||[]).map(mText).join(' ');return `<td class="${mClass(v)}">${esc(v)}</td>`}).join('')}</tr>`).join('')}</tbody></table>`:'<div class="muted">Уроков за период нет.</div>';
+  $('mZj').classList.add('on');
+}
+function zSheet(per,sum){
+  const lbl=per.kind==='month'?per.label.toUpperCase():per.label.toUpperCase();
+  return {meta:{group:Z.grade.name,profRu:$('zProf').value.trim(),monthLabel:lbl,studyYear:Z.mod.studyYearLabel(Z.year),curatorFullName:$('zCur').value.trim()},
+    subjects:sum.subjects.map(s=>({name:s.name})),rows:sum.rows.map(r=>({name:r.name,avg:r.avg,abs:r.abs,cells:r.cells.map(c=>({text:c.text,mark:c.mark}))})),footer:sum.footer};
+}
+async function zDownload(sheets,name){
+  if(!$('zProf').value.trim()||!$('zCur').value.trim()){if(!await confirmBox('Не заполнено','Специальность или куратор не указаны — в ведомости будут пустые места. Скачать всё равно?'))return}
+  await run('Готовлю Word…',async()=>{
+    const r=await fetch('./api/summary/docx',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({sheets,filename:name,template:Z.tpl||LS.get(zKey('tpl'),null)?.b64||undefined})});
+    if(!r.ok){let e={};try{e=await r.json()}catch{}throw new Error(e.error||'Не удалось сделать Word ('+r.status+')')}
+    const a=document.createElement('a');a.href=URL.createObjectURL(await r.blob());a.download=name+'.docx';document.body.append(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},2000);
+    status('Скачано: '+name+'.docx');
+  },null);
+}
+$('zDoc').onclick=()=>{if(!Z.sum)return confirmBox('Нет данных','Сначала нажмите «Перетянуть оценки».',false);
+  zDownload([zSheet(Z.sumPer,Z.sum)],`Сводная ${Z.grade.name} ${Z.sumPer.label} ${Z.mod.studyYearLabel(Z.year)}`)};
+$('zDocAll').onclick=async()=>{
+  if(!Z.sum)return confirmBox('Нет данных','Сначала нажмите «Перетянуть оценки».',false);
+  const sem=Z.sumPer.semesters.length===1?Z.sumPer.semesters[0]:Z.mod.semesterOfMonth(TODAY());
+  const months=Z.mod.periods(Z.year).filter(p=>p.kind==='month'&&p.semesters[0]===sem&&p.id<=TODAY().slice(0,7));
+  await run('Перетягиваю оценки…',()=>zLoadSem(sem),null);
+  const grids=zGridsFor({semesters:[sem]}),sheets=[];
+  for(const per of months){const sum=Z.mod.buildSummary(grids,{period:per,subjects:Z.subjects,students:Z.statement.students,statement:Z.statement,decimals:$('zDec').checked,hideEmpty:$('zHide').checked});if(sum.subjects.length)sheets.push(zSheet(per,sum))}
+  if(!sheets.length)return confirmBox('Нет данных','За месяцы этого семестра оценок нет.',false);
+  zDownload(sheets,`Сводная ${Z.grade.name} ${sem} семестр по месяцам ${Z.mod.studyYearLabel(Z.year)}`);
+};
+function zTplShow(){const t=LS.get(zKey('tpl'),null);$('zTplName').textContent=t?'Шаблон: '+t.name:'Шаблон: стандартный ПЛ №3';$('zTplReset').classList.toggle('hide',!t)}
+$('zTpl').onclick=()=>$('zTplFile').click();
+$('zTplReset').onclick=()=>{LS.set(zKey('tpl'),null);zTplShow()};
+$('zTplFile').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;
+  if(f.size>3e6)return confirmBox('Шаблон','Файл больше 3 МБ.',false);
+  const b=new Uint8Array(await f.arrayBuffer());let s='';for(let i=0;i<b.length;i+=8192)s+=String.fromCharCode(...b.subarray(i,i+8192));
+  try{LS.set(zKey('tpl'),{name:f.name,b64:btoa(s)})}catch{return confirmBox('Шаблон','Не удалось сохранить шаблон в браузере (слишком большой).',false)}
+  zTplShow();toast('Шаблон сохранён. Метки: {group} {profRu} {monthLabel} {studyYear} {curatorFullName} и {TABLE} — место таблицы.',8000)};
+
 // ------------------------------------------------------------ быстрый вход: закладка на сайте Kundoluk
 const APP_URL=location.origin+location.pathname;
 window.name='kundoluk_web';   // по этому имени закладка находит уже открытую вкладку программы
@@ -1637,7 +1805,7 @@ function bookmarklet(){
   // 2) ставит «мост»: выполняет запросы программы к /api/journal/* (только эти пути) строго под тем
   //    аккаунтом, под которым вошла программа; 3) передаёт токен во вкладку программы.
   // Мост динамический: выключается сам при выходе из программы, смене аккаунта или выходе на сайте.
-  const code=`(()=>{const A=${JSON.stringify(APP_URL)},O=${JSON.stringify(location.origin)},V='5',RL=A+'api/relay/';`
+  const code=`(()=>{const A=${JSON.stringify(APP_URL)},O=${JSON.stringify(location.origin)},V='6',RL=A+'api/relay/';`
   +`if(location.hostname!=='kundoluk.edu.gov.kg'){alert('Нажмите эту закладку на сайте kundoluk.edu.gov.kg');return}`
   +`const R=/eyJ[\\w-]+\\.eyJ[\\w-]+\\.[\\w-]+/g,pl=t=>{try{return JSON.parse(atob(t.split('.')[1].replace(/-/g,'+').replace(/_/g,'/')))}catch(e){return{}}},sub=t=>String(pl(t).sub||pl(t).nameid||'');`
   +`const all=()=>{const f=[];const sc=s=>{try{for(let i=0;i<s.length;i++)(String(s.getItem(s.key(i))).match(R)||[]).forEach(t=>f.push(t))}catch(e){}};`
@@ -1645,7 +1813,7 @@ function bookmarklet(){
   +`return [...new Set(f)].map(t=>({t,p:pl(t)})).filter(x=>x.p.exp*1000>Date.now()&&/kundoluk/i.test(x.p.iss||'')).sort((a,b)=>b.p.exp-a.p.exp).map(x=>x.t)};`
   +`const forSub=tk=>{const s=sub(tk);return all().find(x=>sub(x)===s)||null};`
   +`const t=all()[0];if(!t){alert('Токен не найден. Войдите на сайте Kundoluk, обновите страницу (F5) и нажмите закладку ещё раз.');return}`
-  +`const ok=p=>/^\\/((journal|unilesson)\\/[A-Za-z]+|account\\/refreshsession)$/.test(String(p));`
+  +`const ok=p=>/^\\/((journal|unilesson)\\/[A-Za-z]+(\\?educationYear=\\d{4})?|account\\/refreshsession)$/.test(String(p));`
   +`const exec=async(m,tk)=>{if(!ok(m.path))return{status:403,text:'{"resultMessage":"Мост: путь запрещён"}'};`
   +`const use=forSub(tk);if(!use)return{status:401,text:'{"resultMessage":"В Kundoluk сейчас другой аккаунт или выход — нажмите «⚡» ещё раз"}'};`
   +`try{const r=await fetch('/api'+m.path,{method:m.method==='GET'?'GET':'POST',headers:{'Content-Type':'application/json',Accept:'application/json',CurrentLanguage:'ru',Authorization:'Bearer '+use},body:m.method==='GET'?undefined:m.body});`
@@ -1693,7 +1861,7 @@ async function setChannel(t){try{const ch=await sha256hex(t),old=sessionStorage.
   for(let i=0;i<10&&!KDB.alive();i++){if(await KDB.relayStatus())break;await new Promise(r=>setTimeout(r,1500))}}
 function acceptToken(t,source,info={}){
   if(S.busy&&S.account&&tokenSub(t)&&tokenSub(t)!==S.account){toast('Идёт запись — другой аккаунт можно подключить после её окончания или «Стоп».',7000);return false}
-  if(S.mode==='bridge'&&source&&!(+info.v>=5))setTimeout(()=>toast('Закладка «⚡» устарела: удалите её и перетащите новую из окна «Войти» — в новой есть мост.',9000),400);
+  if(S.mode==='bridge'&&source&&!(+info.v>=6))setTimeout(()=>toast('Закладка «⚡» устарела: удалите её и перетащите новую из окна «Войти» — в новой есть мост.',9000),400);
   setChannel(t);
   const exp=tokenExp(t);
   let iss='';try{iss=JSON.parse(atob(t.split('.')[1].replace(/-/g,'+').replace(/_/g,'/'))).iss||''}catch{}

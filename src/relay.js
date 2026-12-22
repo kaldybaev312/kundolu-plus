@@ -4,7 +4,7 @@
 // Канал = sha256 токена Kundoluk: подключиться к чужому мосту без токена нельзя.
 // Хранится только в памяти (один экземпляр сервера, как на Render).
 
-export const PATH_OK = /^\/((journal|unilesson)\/[A-Za-z]+|account\/refreshsession)$/;
+export const PATH_OK = /^\/((journal|unilesson)\/[A-Za-z]+(\?educationYear=\d{4})?|account\/refreshsession)$/;
 const CH = /^[0-9a-f]{64}$/;
 const CLOSED = Symbol('closed');
 
