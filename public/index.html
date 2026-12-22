@@ -150,6 +150,12 @@ details#lPwd summary{cursor:pointer;color:var(--primary);font-weight:500}
 .pl .it small{color:var(--muted);display:block}
 .pl .it select{max-width:46%}
 .pl .warn2{color:#b45309}.pl .bad2{color:var(--problem)}.pl .ok2{color:var(--done)}
+#semTable td{vertical-align:middle}
+#semTable .chips{display:flex;flex-wrap:wrap;gap:3px}
+#semTable .chip{display:inline-block;min-width:18px;text-align:center;padding:1px 5px;border-radius:5px;background:#f3f4f6;font-weight:600;font-size:12px}
+#semTable input.sm{width:52px;text-align:center;font-weight:600;font-size:15px;padding:4px;text-transform:uppercase}
+#semTable input.sm.bad{border-color:var(--danger);background:#fef2f2}
+#semSubj .it{cursor:pointer}#semSubj .it:hover{background:#f8fafc}#semSubj .it.on{background:var(--sel)}
 @media (max-width:980px){
   html,body{height:auto}
   .tablewrap{min-height:55vh}
@@ -184,7 +190,7 @@ details#lPwd summary{cursor:pointer;color:var(--primary);font-weight:500}
   </aside>
 
   <main>
-    <nav class="tabs"><button data-tab="topics" class="on">📘 Темы и ДЗ</button><button data-tab="marks">✅ Оценки</button></nav>
+    <nav class="tabs"><button data-tab="topics" class="on">📘 Темы и ДЗ</button><button data-tab="marks">✅ Оценки</button><button data-tab="sem">🎓 Семестр</button></nav>
     <div class="tabpane" id="tabTopics">
     <section class="card">
       <div class="row">
@@ -239,6 +245,35 @@ details#lPwd summary{cursor:pointer;color:var(--primary);font-weight:500}
       <button class="btn danger" id="bStop" disabled>Стоп</button>
       <button class="btn accent" id="bApply">Заполнить выбранные</button>
     </section>
+    </div>
+
+    <div class="tabpane hide" id="tabSem">
+      <section class="card">
+        <div class="row" style="gap:10px">
+          <h2 style="margin:0">Семестровые оценки</h2>
+          <label class="row" style="gap:6px;font-size:13px">Семестр<select id="semNo"><option value="1">1</option><option value="2">2</option></select></label>
+          <span class="muted" id="semYear" style="font-size:13px"></span>
+          <button class="btn" id="semLoad">⟳ Загрузить</button>
+          <span style="flex:1"></span>
+          <button class="btn" id="semAll" title="Поставить пустым по средней во всех предметах">▶ Все предметы по средней…</button>
+        </div>
+        <div class="pl" id="semSubj" style="max-height:220px;min-height:0"></div>
+      </section>
+      <section class="card">
+        <div class="row" style="gap:8px">
+          <b id="semTitle">Выберите предмет в списке выше</b><span class="muted" id="semInfo" style="font-size:12px"></span>
+          <span style="flex:1"></span>
+          <button class="btn sm" id="semSuggest">Подставить по средней (пустые)</button>
+          <button class="btn sm" id="semClear">Очистить ввод</button>
+          <label class="row" style="gap:4px;font-size:13px"><input type="checkbox" id="semReplace"> Заменять существующие</label>
+        </div>
+      </section>
+      <section class="card tablewrap" style="padding:0">
+        <table id="semTable"><thead><tr><th style="width:34px">№</th><th>Студент</th><th>Оценки журнала за семестр</th><th style="width:60px">Кол-во</th><th style="width:70px">Средняя</th><th style="width:70px">Сейчас</th><th style="width:80px">Новая</th><th>Статус</th></tr></thead><tbody id="semBody"></tbody></table>
+        <div class="placeholder" id="semPh">Нажмите «Загрузить» — появятся ваши группы и предметы.</div>
+      </section>
+      <section class="card actions"><span class="muted" style="font-size:12px">Оценки журнала подтягиваются за даты семестра. «Новая» — 2–5, курсор сам идёт вниз.</span><span class="grow"></span>
+        <button class="btn accent" id="semApply">Записать</button></section>
     </div>
 
     <div class="tabpane hide" id="tabMarks">
@@ -878,7 +913,8 @@ $('bStop').onclick=()=>{S.cancel=true;status('Останавливаю посл�
 // ------------------------------------------------------------ tabs
 function setTab(t){
   document.querySelectorAll('.tabs button').forEach(b=>b.classList.toggle('on',b.dataset.tab===t));
-  $('tabTopics').classList.toggle('hide',t!=='topics');$('tabMarks').classList.toggle('hide',t!=='marks');
+  $('tabTopics').classList.toggle('hide',t!=='topics');$('tabMarks').classList.toggle('hide',t!=='marks');$('tabSem').classList.toggle('hide',t!=='sem');
+  if(t==='sem'&&!SM.list&&loggedIn())semLoadList();
   LS.set('kd_tab',t);
   if(t==='marks'&&S.subject&&!M.grid&&loggedIn())marksLoad();
   if(t==='topics'&&S.subject&&S.file&&!S.items.length&&loggedIn())setTimeout(preview,0);
@@ -1357,6 +1393,20 @@ $('aOk').onclick=async()=>{
 };
 
 // ------------------------------------------------------------ история и откат
+async function semRollback(e){
+  const items=e.items.filter(x=>x.before!=null),skipped=e.items.length-items.length;
+  if(!items.length)return confirmBox('Нечего вернуть','Эти семестровые оценки ставились впервые. Удалять их программа пока не умеет — уберите на сайте.',false);
+  if(!await confirmBox('Вернуть как было?',`${e.subject}\n${items.length} семестровых оценок вернутся к прежним`+(skipped?`\n${skipped} поставлены впервые — их нужно удалить на сайте вручную`:'')))return;
+  $('mHist').classList.remove('on');
+  await run('Возврат семестровых…',async()=>{
+    const ctx=items[0].ctx;
+    const r=await api('/api/semester/write',{method:'POST',json:{...ctx,marks:items.map(x=>({studentId:x.studentId,mark:x.before})),replace:true}});
+    const ok=(r.rows||[]).filter(x=>x.status==='Заменено');
+    if(ok.length){try{await DB.hist({...e,rolledBack:true});await DB.hist({at:new Date().toISOString(),account:S.account,kind:'rollback',subject:e.subject,items:ok.map(x=>({ctx,studentId:x.studentId,name:x.name,before:items.find(i=>i.studentId===x.studentId)?.after,after:x.wanted}))})}catch{}}
+    await confirmBox(r.stop?'Остановлено':'Возвращено',`Возвращено: ${ok.length}`+(r.message?'\n\n'+r.message:''),false);
+  },null);
+  if(SM.cur)semOpen(SM.cur);
+}
 async function saveHist(kind,subj,items){
   if(!items||!items.length)return;
   try{await DB.hist({at:new Date().toISOString(),account:S.account,kind,subject:subj?`${subj.grade} · ${subj.title}`:'',items})}catch{}
@@ -1366,8 +1416,8 @@ async function histRender(){
   let list=[];try{list=(await DB.histAll()).filter(e=>e.account===S.account).sort((a,b)=>b.id-a.id).slice(0,60)}catch{}
   $('hList').innerHTML=list.length?list.map(e=>{
     const when=new Date(e.at).toLocaleString('ru-RU',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'});
-    const kind=e.kind==='topics'?'Темы и ДЗ':e.kind==='marks'?'Оценки':'Откат';
-    const sample=e.items.slice(0,3).map(x=>e.kind==='marks'||x.studentId?`${esc(short(x.name))}: ${esc(x.before.join(' ')||'—')} → ${esc(x.after)}`
+    const kind=e.kind==='topics'?'Темы и ДЗ':e.kind==='marks'?'Оценки':e.kind==='semester'?'Семестровые':'Откат';
+    const sample=e.items.slice(0,3).map(x=>e.kind==='semester'||x.ctx?`${esc(short(x.name))}: ${x.before??'—'} → ${x.after}`:e.kind==='marks'||x.studentId?`${esc(short(x.name))}: ${esc(x.before.join(' ')||'—')} → ${esc(x.after)}`
       :`${fmtDay(x.lesson.day)}: «${esc(short(x.before.topic||x.before.task||''))||'пусто'}» → «${esc(short(x.after.topic))}»`).join('<br>');
     const can=e.kind!=='rollback'&&!e.rolledBack;
     return `<div class="it"><div class="nm"><b>${when}</b> · ${kind} · ${esc(e.subject)} · ${e.items.length} шт.${e.rolledBack?' <span class="ok2">· возвращено</span>':''}<small>${sample}${e.items.length>3?'<br>…':''}</small></div>`
@@ -1380,6 +1430,7 @@ $('hClose').onclick=()=>$('mHist').classList.remove('on');
 async function rollback(e){
   if(!e)return;
   if(!loggedIn())return showLogin();
+  if(e.kind==='semester'||(e.kind==='rollback'&&e.items[0]?.ctx))return semRollback(e);
   const marks=e.kind==='marks';
   const items=marks?e.items.filter(x=>x.before.length===1):e.items;
   const skipped=marks?e.items.length-items.length:0;
@@ -1420,7 +1471,7 @@ function recorderBookmarklet(){
   +`if(v&&typeof v==='object'){const o={};for(const k in v)o[k]=SECRET.test(k)?'***':cut(v[k]);return o}`
   +`if(typeof v==='string'){if(/^(Bearer )?eyJ[\\w-]+\\.eyJ/.test(v))return'***';if(/^\\d{14}$/.test(v))return'***';return v.length>300?v.slice(0,300)+'…':v}return v};`
   +`const parse=t=>{if(t==null||t==='')return null;try{return JSON.parse(t)}catch(e){return String(t).slice(0,300)}};`
-  +`const add=(m,u,b,st,t)=>{if(!R.on)return;u=String(u);if(!/\\/api\\//.test(u))return;let body=b;if(body instanceof FormData)body='[FormData]';`
+  +`const add=(m,u,b,st,t)=>{if(!R.on)return;u=String(u);if(/^https?:/i.test(u)&&!u.startsWith(location.origin))return;if(!/\\/api\\//.test(u))return;let body=b;if(body instanceof FormData)body='[FormData]';`
   +`R.list.push({at:new Date().toISOString(),page:location.pathname+location.hash,method:String(m||'GET').toUpperCase(),url:u.replace(location.origin,''),body:cut(parse(body)),status:st,response:cut(parse(t))});up()};`
   +`const of=window.fetch;window.fetch=async function(i,o){o=o||{};const u=typeof i==='string'?i:(i&&i.url)||'';const r=await of.apply(this,arguments);`
   +`try{r.clone().text().then(t=>add(o.method||(i&&i.method),u,o.body,r.status,t)).catch(()=>{})}catch(e){}return r};`
@@ -1440,6 +1491,144 @@ $('recLink').onclick=e=>{e.preventDefault();toast('Перетащите эту �
 $('bRec').onclick=()=>$('mRec').classList.add('on');
 $('recClose').onclick=()=>$('mRec').classList.remove('on');
 
+
+// ------------------------------------------------------------ семестровые оценки
+const SM={list:null,ctx:null,cur:null,data:null,journal:{},input:{},result:{}};
+const semSuggest=(avg,count)=>avg==null||!(count>0)?null:Math.min(5,Math.max(2,Math.floor(+avg+0.5+1e-9)));
+function semDefault(){const t=TODAY(),y=+t.slice(0,4),m=+t.slice(5,7);return m>=8?{semester:1,educationYear:y+1}:{semester:2,educationYear:y}}
+function semYearLabel(y){return `учебный год ${y-1}–${y}`}
+async function semLoadList(){
+  if(!loggedIn())return showLogin(semLoadList);
+  await run('Семестровые оценки: список…',async()=>{
+    const d=SM.ctx||semDefault();
+    const r=await api('/api/semester/list',{method:'POST',json:{semester:+$('semNo').value||d.semester,educationYear:d.educationYear}});
+    SM.ctx={semester:r.semester,educationYear:r.educationYear};SM.list=r;$('semNo').value=String(r.semester);$('semYear').textContent=semYearLabel(r.educationYear);
+    semRenderList();
+    if(!r.canGive)toast(r.message||'Сайт сейчас не разрешает ставить семестровые оценки',7000);
+    status(`Предметов для семестровых оценок: ${r.items.length}`);
+  },semLoadList);
+}
+$('semLoad').onclick=()=>{SM.list=null;semLoadList()};
+$('semNo').onchange=()=>{SM.ctx={...(SM.ctx||semDefault()),semester:+$('semNo').value};SM.cur=null;SM.data=null;semRender();semLoadList()};
+function semRenderList(){
+  const items=SM.list?.items||[];
+  $('semSubj').innerHTML=items.length?items.map((it,i)=>{const done=it.totalStudents&&it.markedCount>=it.totalStudents;
+    return `<div class="it${SM.cur===it?' on':''}" data-i="${i}"><div class="nm">${esc(it.gradeName)} · ${esc(it.subjectName)}${it.subjectGroupName?' ('+esc(it.subjectGroupName)+')':''}<small>${it.totalStudents?`выставлено ${it.markedCount} из ${it.totalStudents}`:'ещё не открывали'}</small></div><span class="pill" style="background:${done?'var(--done-bg)':'#f3f4f6'};color:${done?'var(--done)':'var(--neutral)'}">${done?'готово':'не всё'}</span></div>`}).join('')
+    :'<div class="it">Нет предметов для семестровых оценок</div>';
+  $('semSubj').querySelectorAll('[data-i]').forEach(el=>el.onclick=()=>semOpen(items[+el.dataset.i]));
+}
+function catalogSubject(it){return S.subjects.find(x=>{const p=x.key.split('|');return p[2]===it.gradeId&&p[3]===it.subjectId&&(!it.subjectGroupId||p[4]===it.subjectGroupId)})}
+async function semOpen(it){
+  if(S.busy)return toast('Дождитесь окончания операции');
+  SM.cur=it;SM.input={};SM.result={};SM.journal={};semRenderList();
+  const ctx={gradeId:it.gradeId,subjectId:it.subjectId,...SM.ctx};
+  await run('Студенты и оценки за семестр…',async()=>{
+    SM.data=await api('/api/semester/students',{method:'POST',json:ctx});
+    if(SM.cur!==it)return;
+    semRender();
+    // подтягиваем оценки журнала за даты семестра
+    const subj=catalogSubject(it),end=SM.data.end&&SM.data.end<TODAY()?SM.data.end:TODAY();
+    if(subj&&SM.data.start){
+      const lessons=subj.lessons.filter(l=>l.id&&l.day>=SM.data.start&&l.day<=end);
+      if(lessons.length){status(`Подтягиваю оценки журнала (${lessons.length} уроков)…`);
+        const g=await api('/api/marks/range',{method:'POST',json:{lessons}});
+        if(SM.cur!==it)return;
+        const byName=new Map(g.students.map(s=>[normName(s.name),s]));
+        for(const st of SM.data.students){const gs=g.students.find(x=>x.id===st.id)||byName.get(normName(st.name));if(!gs)continue;
+          SM.journal[st.id]=g.columns.flatMap(c=>(gs.marks[c.id]||[]).map(v=>({day:c.day,t:mText(v)}))).filter(x=>x.t)}
+        semRender()}
+    }
+    status(`${it.gradeName} · ${it.subjectName}: студентов ${SM.data.students.length}`+(subj?'':' (оценки журнала не подтянуты: предмета нет в вашем расписании)'));
+  },()=>semOpen(it));
+}
+function semStatus(st){
+  if(SM.result[st.id])return SM.result[st.id];
+  const w=SM.input[st.id];if(w==null)return['Без изменений','closed'];
+  if(st.mark===w)return['Совпадает','match'];
+  if(st.mark!=null)return $('semReplace').checked?['Заменить','replace']:['Замена выключена','closed'];
+  return['Поставить','fill'];
+}
+function semRender(){
+  const d=SM.data;$('semPh').classList.toggle('hide',!!(d&&d.students.length));
+  if(!d){$('semBody').innerHTML='';$('semTitle').textContent='Выберите предмет в списке выше';$('semInfo').textContent='';semBtn();return}
+  $('semTitle').textContent=`${SM.cur.gradeName} · ${SM.cur.subjectName}`;
+  $('semInfo').textContent=d.start?`семестр ${fmtDay(d.start)} – ${fmtDay(d.end)}`:'';
+  $('semBody').innerHTML=d.students.map((st,i)=>{const [stt,tag]=semStatus(st);const j=SM.journal[st.id];
+    const chips=j?j.map(x=>`<span class="chip ${mClass(x.t)}" title="${fmtDay(x.day)}">${esc(x.t)}</span>`).join('')||'<span class="muted">нет</span>':'<span class="muted">—</span>';
+    const sug=semSuggest(st.avg,st.count);
+    return `<tr class="t-${tag}" data-id="${esc(st.id)}"><td class="muted">${i+1}</td><td>${esc(st.name)}</td><td><div class="chips">${chips}</div></td>
+      <td>${st.count}</td><td><b class="${sug?mClass(String(sug)):''}">${st.avg==null?'—':String(st.avg).replace('.',',')}</b>${sug?` <span class="muted" title="по средней">→ ${sug}</span>`:''}</td>
+      <td><b class="${st.mark?mClass(String(st.mark)):''}">${st.mark??'—'}</b></td>
+      <td><input class="sm" data-i="${i}" maxlength="1" value="${SM.input[st.id]??''}"></td><td><span class="pill">${esc(stt)}</span></td></tr>`}).join('');
+  semBtn();
+}
+function semBtn(){const n=SM.data?SM.data.students.filter(st=>['Поставить','Заменить'].includes(semStatus(st)[0])).length:0;$('semApply').textContent=n?`Записать (${n})`:'Записать'}
+$('semBody').addEventListener('input',e=>{const el=e.target.closest('input.sm');if(!el)return;const st=SM.data.students[+el.dataset.i];const v=el.value.trim();
+  delete SM.result[st.id];
+  if(!v){delete SM.input[st.id];el.classList.remove('bad')}
+  else if(/^[2-5]$/.test(v)){SM.input[st.id]=+v;el.classList.remove('bad');const nx=$('semBody').querySelector(`input.sm[data-i="${+el.dataset.i+1}"]`);if(nx){nx.focus();nx.select()}}
+  else{delete SM.input[st.id];el.classList.add('bad')}
+  const tr=el.closest('tr'),[stt,tag]=semStatus(st);tr.className='t-'+tag;tr.querySelector('.pill').textContent=stt;semBtn()});
+$('semBody').addEventListener('keydown',e=>{const el=e.target.closest('input.sm');if(!el)return;const i=+el.dataset.i;
+  const go=k=>{const nx=$('semBody').querySelector(`input.sm[data-i="${k}"]`);if(nx){e.preventDefault();nx.focus();nx.select()}};
+  if(e.key==='Enter'||e.key==='ArrowDown')go(i+1);else if(e.key==='ArrowUp')go(i-1)});
+$('semSuggest').onclick=()=>{if(!SM.data)return toast('Сначала выберите предмет');let n=0,no=0;
+  for(const st of SM.data.students){if(st.mark!=null||SM.input[st.id]!=null)continue;const v=semSuggest(st.avg,st.count);if(v){SM.input[st.id]=v;n++}else no++}
+  semRender();toast(`Подставлено по средней: ${n}`+(no?` · без оценок в журнале: ${no} (поставьте вручную)`:'')+'. На сайт ещё ничего не ушло.',6000)};
+$('semClear').onclick=()=>{SM.input={};SM.result={};semRender()};
+$('semReplace').onchange=()=>semRender();
+async function semWrite(it,ctx,marks,replace){
+  const r=await api('/api/semester/write',{method:'POST',json:{...ctx,gradeId:it.gradeId,subjectId:it.subjectId,marks,replace}});
+  const before=new Map((SM.cur===it&&SM.data?SM.data.students:[]).map(s=>[s.id,s.mark]));
+  const hist=(r.rows||[]).filter(x=>x.status==='Поставлено'||x.status==='Заменено').map(x=>({ctx:{...ctx,gradeId:it.gradeId,subjectId:it.subjectId},studentId:x.studentId,name:x.name,before:before.has(x.studentId)?before.get(x.studentId):(x.status==='Поставлено'?null:undefined),after:x.wanted}));
+  await saveHist('semester',{grade:it.gradeName,title:it.subjectName},hist);
+  return r;
+}
+$('semApply').onclick=async()=>{
+  if(!SM.data)return toast('Сначала выберите предмет');
+  if($('semBody').querySelector('input.sm.bad'))return confirmBox('Неверный ввод','Семестровая оценка — 2, 3, 4 или 5.',false);
+  const todo=SM.data.students.filter(st=>['Поставить','Заменить'].includes(semStatus(st)[0]));
+  if(!todo.length)return confirmBox('Нечего записывать','Введите оценки в столбец «Новая» или нажмите «Подставить по средней».',false);
+  const nRep=todo.filter(st=>st.mark!=null).length,it=SM.cur;
+  if(!await confirmBox('Подтверждение',`Записать семестровые оценки: ${it.gradeName} · ${it.subjectName}?\n\nНовых: ${todo.length-nRep}\nИсправить: ${nRep}\n\n`+todo.slice(0,12).map(st=>`${st.name}: ${st.mark!=null?st.mark+' → ':''}${SM.input[st.id]}`).join('\n')+(todo.length>12?'\n…':'')))return;
+  await run('Запись семестровых оценок…',async()=>{
+    const r=await semWrite(it,SM.ctx,todo.map(st=>({studentId:st.id,mark:SM.input[st.id]})),$('semReplace').checked);
+    if(r.list)SM.data={...SM.data,students:r.list.students};
+    const counts={};for(const row of r.rows||[]){if(row.status==='Без изменений')continue;counts[row.status]=(counts[row.status]||0)+1;
+      if(['Поставлено','Заменено','Совпадает'].includes(row.status)){delete SM.input[row.studentId];SM.result[row.studentId]=[row.status,'done']}else SM.result[row.studentId]=[row.status,row.tag]}
+    semRender();
+    const summary=Object.entries(counts).map(([k,v])=>`${k}: ${v}`).join('\n')||'Ничего не записано';
+    await confirmBox(r.stop?'Остановлено':'Готово',summary+(r.message?'\n\n'+r.message:''),false);
+  },null);
+  if(SM.list){try{const l=await api('/api/semester/list',{method:'POST',json:SM.ctx});SM.list=l;SM.cur=l.items.find(x=>x.gradeId===it.gradeId&&x.subjectId===it.subjectId&&x.subjectGroupId===it.subjectGroupId)||SM.cur;semRenderList()}catch{}}
+};
+$('semAll').onclick=async()=>{
+  if(!SM.list)return semLoadList();
+  const plans=[];
+  await run('Все предметы: читаю списки…',async()=>{
+    for(let i=0;i<SM.list.items.length;i++){const it=SM.list.items[i];status(`${it.gradeName} · ${it.subjectName} (${i+1} из ${SM.list.items.length})`);progress(i,SM.list.items.length);
+      const d=await api('/api/semester/students',{method:'POST',json:{...SM.ctx,gradeId:it.gradeId,subjectId:it.subjectId}});
+      const marks=d.students.filter(st=>st.mark==null).map(st=>({studentId:st.id,mark:semSuggest(st.avg,st.count),name:st.name})).filter(x=>x.mark);
+      const noAvg=d.students.filter(st=>st.mark==null&&!semSuggest(st.avg,st.count)).length;
+      plans.push({it,marks,noAvg,canSet:d.canSet})}
+  },()=>$('semAll').click());
+  if(!plans.length)return;
+  const go=plans.filter(p=>p.marks.length&&p.canSet);
+  const text=plans.map(p=>`${p.it.gradeName} · ${p.it.subjectName}: `+(!p.canSet?'закрыто сайтом':p.marks.length?`поставить ${p.marks.length}`:'нечего')+(p.noAvg?` · без оценок в журнале: ${p.noAvg} (вручную)`:'')).join('\n');
+  if(!go.length)return confirmBox('Нечего ставить',text,false);
+  if(!await confirmBox('Все предметы по средней',`Пустым студентам будет поставлена семестровая по средней (4,5 → 5). Уже стоящие не меняются.\n\n${text}\n\nЗаписать?`))return;
+  const lines=[];let stopped=false;
+  await run('Запись семестровых по всем предметам…',async()=>{
+    for(let i=0;i<go.length;i++){const p=go[i];if(S.cancel){stopped=true;break}status(`${p.it.gradeName} · ${p.it.subjectName} (${i+1} из ${go.length})`);progress(i+1,go.length);
+      const r=await semWrite(p.it,SM.ctx,p.marks.map(x=>({studentId:x.studentId,mark:x.mark})),false);
+      const ok=(r.rows||[]).filter(x=>x.status==='Поставлено').length;
+      lines.push(`${p.it.gradeName} · ${p.it.subjectName}: поставлено ${ok}`+(r.message?` — ${r.message.split('\n')[0]}`:''));
+      if(r.stop){stopped=true;break}}
+    await confirmBox(stopped?'Остановлено':'Готово',lines.join('\n'),false);
+  },null);
+  SM.list=null;semLoadList();
+};
+
 // ------------------------------------------------------------ быстрый вход: закладка на сайте Kundoluk
 const APP_URL=location.origin+location.pathname;
 window.name='kundoluk_web';   // по этому имени закладка находит уже открытую вкладку программы
@@ -1448,7 +1637,7 @@ function bookmarklet(){
   // 2) ставит «мост»: выполняет запросы программы к /api/journal/* (только эти пути) строго под тем
   //    аккаунтом, под которым вошла программа; 3) передаёт токен во вкладку программы.
   // Мост динамический: выключается сам при выходе из программы, смене аккаунта или выходе на сайте.
-  const code=`(()=>{const A=${JSON.stringify(APP_URL)},O=${JSON.stringify(location.origin)},V='4',RL=A+'api/relay/';`
+  const code=`(()=>{const A=${JSON.stringify(APP_URL)},O=${JSON.stringify(location.origin)},V='5',RL=A+'api/relay/';`
   +`if(location.hostname!=='kundoluk.edu.gov.kg'){alert('Нажмите эту закладку на сайте kundoluk.edu.gov.kg');return}`
   +`const R=/eyJ[\\w-]+\\.eyJ[\\w-]+\\.[\\w-]+/g,pl=t=>{try{return JSON.parse(atob(t.split('.')[1].replace(/-/g,'+').replace(/_/g,'/')))}catch(e){return{}}},sub=t=>String(pl(t).sub||pl(t).nameid||'');`
   +`const all=()=>{const f=[];const sc=s=>{try{for(let i=0;i<s.length;i++)(String(s.getItem(s.key(i))).match(R)||[]).forEach(t=>f.push(t))}catch(e){}};`
@@ -1456,7 +1645,7 @@ function bookmarklet(){
   +`return [...new Set(f)].map(t=>({t,p:pl(t)})).filter(x=>x.p.exp*1000>Date.now()&&/kundoluk/i.test(x.p.iss||'')).sort((a,b)=>b.p.exp-a.p.exp).map(x=>x.t)};`
   +`const forSub=tk=>{const s=sub(tk);return all().find(x=>sub(x)===s)||null};`
   +`const t=all()[0];if(!t){alert('Токен не найден. Войдите на сайте Kundoluk, обновите страницу (F5) и нажмите закладку ещё раз.');return}`
-  +`const ok=p=>/^\\/(journal\\/[A-Za-z]+|account\\/refreshsession)$/.test(String(p));`
+  +`const ok=p=>/^\\/((journal|unilesson)\\/[A-Za-z]+|account\\/refreshsession)$/.test(String(p));`
   +`const exec=async(m,tk)=>{if(!ok(m.path))return{status:403,text:'{"resultMessage":"Мост: путь запрещён"}'};`
   +`const use=forSub(tk);if(!use)return{status:401,text:'{"resultMessage":"В Kundoluk сейчас другой аккаунт или выход — нажмите «⚡» ещё раз"}'};`
   +`try{const r=await fetch('/api'+m.path,{method:m.method==='GET'?'GET':'POST',headers:{'Content-Type':'application/json',Accept:'application/json',CurrentLanguage:'ru',Authorization:'Bearer '+use},body:m.method==='GET'?undefined:m.body});`
@@ -1504,7 +1693,7 @@ async function setChannel(t){try{const ch=await sha256hex(t),old=sessionStorage.
   for(let i=0;i<10&&!KDB.alive();i++){if(await KDB.relayStatus())break;await new Promise(r=>setTimeout(r,1500))}}
 function acceptToken(t,source,info={}){
   if(S.busy&&S.account&&tokenSub(t)&&tokenSub(t)!==S.account){toast('Идёт запись — другой аккаунт можно подключить после её окончания или «Стоп».',7000);return false}
-  if(S.mode==='bridge'&&source&&!(+info.v>=4))setTimeout(()=>toast('Закладка «⚡» устарела: удалите её и перетащите новую из окна «Войти» — в новой есть мост.',9000),400);
+  if(S.mode==='bridge'&&source&&!(+info.v>=5))setTimeout(()=>toast('Закладка «⚡» устарела: удалите её и перетащите новую из окна «Войти» — в новой есть мост.',9000),400);
   setChannel(t);
   const exp=tokenExp(t);
   let iss='';try{iss=JSON.parse(atob(t.split('.')[1].replace(/-/g,'+').replace(/_/g,'/'))).iss||''}catch{}

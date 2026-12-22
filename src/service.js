@@ -7,10 +7,18 @@ import { buildCatalog, storedRow, weeksPlan } from './schedule.js';
 import { loadState } from './journalState.js';
 import { autoOffset, buildPlan } from './mapping.js';
 import { processLesson, RowConflict } from './filler.js';
+import { semesterOf, writeSemester } from './semester.js';
 import { autoMarks, loadRange, matchPasted, parseMarkInput, pickSlots, planMarks, writeMarks } from './marks.js';
 
 export class BadRequest extends Error {
   constructor(m) { super(m); this.name = 'BadRequest'; }
+}
+
+const UUIDISH = /^[0-9a-f-]{32,36}$/i;
+function semCtx(b) {
+  const ctx = { gradeId: String(b.gradeId || ''), subjectId: String(b.subjectId || ''), semester: parseInt(b.semester, 10), educationYear: parseInt(b.educationYear, 10) };
+  if (!UUIDISH.test(ctx.gradeId) || !UUIDISH.test(ctx.subjectId) || ![1, 2].includes(ctx.semester) || !(ctx.educationYear > 2000)) throw new BadRequest('Неверные данные семестра');
+  return ctx;
 }
 
 export const expires = (t) => tokenExpiry(t)?.toISOString() ?? null;
@@ -33,7 +41,7 @@ function wantedIn(list) {
 }
 
 /** Эндпоинты, которым нужен журнал Kundoluk (свежая сессия + api). */
-export const JOURNAL = new Set(['GET /week', 'POST /state', 'POST /write', 'POST /marks/grid', 'POST /marks/write', 'POST /marks/range']);
+export const JOURNAL = new Set(['POST /semester/list', 'POST /semester/students', 'POST /semester/write', 'GET /week', 'POST /state', 'POST /write', 'POST /marks/grid', 'POST /marks/write', 'POST /marks/range']);
 
 /** ctx: {api, session, body, query, today} */
 export const handlers = {
@@ -127,6 +135,25 @@ export const handlers = {
         { min: Math.min(min, target), max, variety: b.variety !== false, seed: x.id, roll }) };
     });
     return { results };
+  },
+
+  // ---- семестровые оценки
+  'POST /semester/list': async ({ api, body, today }) => {
+    const def = semesterOf(today);
+    const ctx = { semester: parseInt(body.semester, 10) || def.semester, educationYear: parseInt(body.educationYear, 10) || def.educationYear };
+    if (![1, 2].includes(ctx.semester)) throw new BadRequest('Семестр должен быть 1 или 2');
+    return { ...ctx, ...(await api.semesterList(ctx)) };
+  },
+  'POST /semester/students': async ({ api, body }) => api.semesterStudents(semCtx(body)),
+  'POST /semester/write': async ({ api, body }) => {
+    const wanted = {};
+    for (const m of Array.isArray(body.marks) ? body.marks : []) {
+      if (!m?.studentId) continue;
+      const v = m.mark === '' || m.mark == null ? null : parseInt(m.mark, 10);
+      if (v != null && !(v >= 2 && v <= 5)) throw new BadRequest('Семестровая оценка должна быть 2–5');
+      wanted[String(m.studentId)] = v;
+    }
+    return writeSemester(api, semCtx(body), wanted, Boolean(body.replace));
   },
 
   'POST /marks/match': ({ body }) => {

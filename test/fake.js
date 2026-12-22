@@ -84,3 +84,27 @@ export function withMarks(fake, students = STUDENTS) {
   };
   return fake;
 }
+
+// ------------------------------------------------------------ семестровые оценки
+import { normStudents } from '../src/semester.js';
+
+export function withSemester(fake, { gradeId = '11111111-2222-4333-8444-555555555555', subjectId = '66666666-7777-4888-9999-000000000000', students } = {}) {
+  const list = (students || [['s1', 'Тестов Азамат', 4, 1], ['s2', 'Примеров Бакыт', 3, 1], ['s3', 'Образцов Данияр', 4.5, 2], ['s4', 'Демо Эрлан', null, 0]])
+    .map(([id, name, avg, count]) => ({ studentId: id, studentName: name, semesterMark: null, semesterMarkId: null, customMark: null, semesterAvg: avg, journalMarkCount: count, hasSemesterMark: false }));
+  fake.sem = { gradeId, subjectId, list, saves: [], mode: 'ok' };
+  fake.semesterList = async () => ({ items: [{ gradeId, gradeName: 'ИТ-1-25', subjectId, subjectName: 'Основы программирования', subjectGroupId: null, status: 'waiting', markedCount: list.filter((s) => s.hasSemesterMark).length, totalStudents: list.length }], canGive: true });
+  fake.semesterStudents = async () => normStudents({ students: JSON.parse(JSON.stringify(list)), semesterStartDate: '2026-09-15', semesterEndDate: '2026-12-31', canSetSemesterMark: true, totalStudents: list.length });
+  fake.saveSemester = async (items) => {
+    fake.sem.saves.push(items);
+    if (fake.sem.mode === 'fail') throw Object.assign(new Error('Сайт не принял 1 оценок'), { name: 'ApiError' });
+    if (fake.sem.mode === 'ignore') return { successCount: items.length, failCount: 0, errors: [] };
+    for (const it of items) {
+      const sid = fake.sem.mode === 'wrongStudent' ? 's1' : it.studentId;
+      const s = list.find((x) => x.studentId === sid);
+      if (it.objectId && s.semesterMarkId !== it.objectId && fake.sem.mode !== 'wrongStudent') throw new Error('bad objectId');
+      Object.assign(s, { semesterMark: it.semesterMark, semesterMarkId: s.semesterMarkId || 'm-' + sid, customMark: 'certified', hasSemesterMark: true });
+    }
+    return { successCount: items.length, failCount: 0, errors: [] };
+  };
+  return fake;
+}

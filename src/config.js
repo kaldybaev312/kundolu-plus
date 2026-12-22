@@ -1,6 +1,6 @@
 // Константы, общие для всего приложения.
 export const APP_NAME = 'Э-Күндөлүк — темы и ДЗ';
-export const APP_VERSION = '21.1';
+export const APP_VERSION = '22';
 
 export const SITE = 'https://kundoluk.edu.gov.kg';
 export const API = SITE + '/api';

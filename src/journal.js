@@ -4,6 +4,7 @@ import { addDays, todayLocal } from './dates.js';
 import { ApiError } from './http.js';
 import { content, parseKey } from './models.js';
 import { gridBody, parseGrid } from './marks.js';
+import { normStudents } from './semester.js';
 
 export const lessonDayStamp = (day) => day + LESSON_TIME_SUFFIX;
 
@@ -92,5 +93,33 @@ export class JournalApi {
     const result = await this._call('NewMarkItemsJournal', { Items: items });
     if (!Array.isArray(result)) throw new ApiError('Неизвестный ответ на запись оценок');
     return result;
+  }
+
+  // -- семестровые оценки ----------------------------------------------------
+  async _uni(action, body) {
+    this.log?.('request', { action, body });
+    const result = await this.http.call('/unilesson/' + action, body);
+    this.log?.('response', { action, result });
+    return result;
+  }
+
+  /** Мои группы и предметы для семестровых оценок. */
+  async semesterList({ semester, educationYear }) {
+    const r = await this._uni('getMyGradeSemesterMarkList', { semester, educationYear });
+    if (!r || !Array.isArray(r.items)) throw new ApiError('Неизвестный формат списка семестровых оценок');
+    return { items: r.items, canGive: r.canGiveSemesterMark !== false, message: r.message || null };
+  }
+
+  async semesterStudents({ gradeId, subjectId, semester, educationYear }) {
+    return normStudents(await this._uni('getSemesterMarkStudentList', { gradeId, subjectId, semester, educationYear }));
+  }
+
+  async saveSemester(items) {
+    const r = await this._uni('newSemesterMarkItems', { items });
+    if (r && typeof r === 'object' && Number(r.failCount) > 0) {
+      const errs = Array.isArray(r.errors) ? r.errors.map((e) => (typeof e === 'string' ? e : e?.message || '')).filter(Boolean) : [];
+      throw new ApiError(`Сайт не принял ${r.failCount} оценок` + (errs.length ? ': ' + errs.join('; ') : ''));
+    }
+    return r;
   }
 }
